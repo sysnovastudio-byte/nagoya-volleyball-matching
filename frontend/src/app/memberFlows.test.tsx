@@ -27,6 +27,12 @@ async function fillSchedule(
   await user.selectOptions(screen.getByLabelText(/終了時刻/), end);
 }
 
+/** 入力から公開前の確認へ移り、公開する。 */
+async function confirmAndPublish(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+  await user.click(await screen.findByRole('button', { name: '公開する' }));
+}
+
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/タイトル/), '日曜の練習会');
   await fillSchedule(user, 7, '13:00', '16:00');
@@ -124,7 +130,7 @@ describe('募集作成', () => {
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
     await fillValidForm(user);
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: '日曜の練習会' }),
@@ -150,7 +156,7 @@ describe('募集作成', () => {
 
     await user.selectOptions(screen.getByLabelText(/開催地/), '豊田市');
     expect(screen.queryByLabelText(/^区/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
 
     expect(createEvent).toHaveBeenCalledWith(
       expect.objectContaining({ area: { municipality: 'toyota', ward: null } }),
@@ -171,7 +177,7 @@ describe('募集作成', () => {
         .map((option) => option.textContent),
     ).toEqual(['選ばない', '男子', '女子', '混合']);
     await user.selectOptions(kind, '女子');
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
 
     await screen.findByRole('heading', { level: 1, name: '日曜の練習会' });
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toContain('種別');
@@ -198,8 +204,9 @@ describe('募集作成', () => {
     renderApp('/events/new', { userId: 'dev-user-a', events: { createEvent } });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
 
+    expect(screen.queryByRole('heading', { name: '公開前の確認' })).not.toBeInTheDocument();
     const title = screen.getByLabelText(/タイトル/);
     expect(title).toHaveFocus();
     expect(title).toHaveAccessibleDescription(/入力してください。/);
@@ -221,7 +228,8 @@ describe('募集作成', () => {
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
 
-    const submit = screen.getByRole('button', { name: '公開する' });
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+    const submit = await screen.findByRole('button', { name: '公開する' });
     await user.click(submit);
     await user.click(submit);
 
@@ -242,12 +250,86 @@ describe('募集作成', () => {
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
 
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('公開できませんでした');
+    expect(screen.getByRole('button', { name: '公開する' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: '入力に戻る' }));
     expect(screen.getByLabelText(/タイトル/)).toHaveValue('日曜の練習会');
     expect(screen.getByLabelText(/開催場所住所/)).toHaveValue('ダミー住所Q（架空）');
-    expect(screen.getByRole('button', { name: '公開する' })).toBeEnabled();
+  });
+
+  it('公開の前に、日時・開催地・住所を示して確かめる。まだ送らない', async () => {
+    const user = userEvent.setup();
+    const createEvent = vi.fn<EventRepository['createEvent']>();
+    renderApp('/events/new', { userId: 'dev-user-a', events: { createEvent } });
+    await screen.findByRole('heading', { level: 1, name: '募集を作る' });
+    await fillValidForm(user);
+
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+
+    const heading = screen.getByRole('heading', { name: '公開前の確認' });
+    expect(heading).toHaveFocus();
+    expect(screen.getByText(/公開した後は、内容を直せません。/)).toBeInTheDocument();
+    const confirm = screen.getByRole('region', { name: '公開前の確認' });
+    expect(
+      within(confirm)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual([
+      'タイトル',
+      '日時',
+      '開催地',
+      '対象レベル',
+      '募集人数',
+      '参加費',
+      '開催場所住所',
+      '施設名',
+    ]);
+    expect(within(confirm).getByText('名古屋市中区')).toBeInTheDocument();
+    expect(within(confirm).getByText(/13:00〜16:00$/)).toBeInTheDocument();
+    expect(within(confirm).getByText('ダミー住所Q（架空）')).toBeInTheDocument();
+    expect(
+      within(confirm).getByRole('region', { name: '承認された人だけに見せる項目' }),
+    ).toHaveTextContent('ダミー住所Q（架空）');
+    expect(screen.queryByLabelText(/タイトル/)).not.toBeInTheDocument();
+    expect(createEvent).not.toHaveBeenCalled();
+  });
+
+  it('確認から入力に戻ると、入力を残し、直してからもう一度確かめられる', async () => {
+    const user = userEvent.setup();
+    renderApp('/events/new', { userId: 'dev-user-a' });
+    await screen.findByRole('heading', { level: 1, name: '募集を作る' });
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+
+    await user.click(screen.getByRole('button', { name: '入力に戻る' }));
+    const address = screen.getByLabelText(/開催場所住所/);
+    expect(address).toHaveValue('ダミー住所Q（架空）');
+    await user.clear(address);
+    await user.type(address, 'ダミー住所R（架空）');
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+
+    expect(screen.getByText('ダミー住所R（架空）')).toBeInTheDocument();
+  });
+
+  it('確認の画面から移るときも、入力をやめるか確認する', async () => {
+    const user = userEvent.setup();
+    renderApp('/events/new', { userId: 'dev-user-a' });
+    await screen.findByRole('heading', { level: 1, name: '募集を作る' });
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: '内容を確認する' }));
+
+    const [nav] = screen.getAllByRole('navigation', { name: '主な移動' });
+    if (!nav) throw new Error('移動がありません。');
+    await user.click(within(nav).getByRole('link', { name: 'ホーム' }));
+
+    expect(
+      screen.getByText('入力した内容は保存されません。入力をやめますか？'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '入力を続ける' }));
+    expect(screen.getByRole('heading', { name: '公開前の確認' })).toBeInTheDocument();
   });
 
   it('入力中にやめるときは確認する', async () => {
@@ -347,18 +429,18 @@ describe('募集作成', () => {
     expect(screen.queryByText(/市町村から選びます/)).not.toBeInTheDocument();
   });
 
-  it('「やめる」は「公開する」の下に置く', async () => {
+  it('「やめる」は「内容を確認する」の下に置く', async () => {
     renderApp('/events/new', { userId: 'dev-user-a' });
 
-    const publish = await screen.findByRole('button', { name: '公開する' });
+    const publish = await screen.findByRole('button', { name: '内容を確認する' });
     const cancel = screen.getByRole('button', { name: 'やめる' });
     expect(publish.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('「公開する」「やめる」は下に固定せず、フォームの一番下に置く', async () => {
+  it('「内容を確認する」「やめる」は下に固定せず、フォームの一番下に置く', async () => {
     renderApp('/events/new', { userId: 'dev-user-a' });
 
-    const publish = await screen.findByRole('button', { name: '公開する' });
+    const publish = await screen.findByRole('button', { name: '内容を確認する' });
     const privateSection = screen.getByRole('region', { name: '承認された人だけに見せる項目' });
     expect(
       privateSection.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1384,7 +1466,7 @@ describe('サイクル1の流れ', () => {
     // 作成（利用者B）
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
 
     // 探す → 詳細 → 申請（利用者A）
@@ -1443,7 +1525,7 @@ describe('指摘の不具合', () => {
     );
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
 
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
   });
@@ -1998,7 +2080,7 @@ describe('通しの流れ', () => {
     // 作成（主催者：そら）
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
-    await user.click(screen.getByRole('button', { name: '公開する' }));
+    await confirmAndPublish(user);
     await screen.findByRole('heading', { level: 1, name: '日曜の練習会' });
 
     // 探す → 詳細 → 申請（参加者：あおい）

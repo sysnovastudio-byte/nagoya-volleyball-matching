@@ -11,7 +11,8 @@ markDevModule('DEV-ONLY-DUMMY-DATA:devEvents');
  */
 export interface DevEventRecord extends Omit<PublicEvent, 'remaining' | 'state' | 'hostNickname'> {
   hostId: string;
-  status: 'open' | 'closed' | 'cancelled';
+  /** MVPには締切がない（docs/06の14-1・M-03、SD-05）ため、受付中か中止だけ */
+  status: 'open' | 'cancelled';
   hidden: boolean;
   /** 作成した画面から送られた二重送信の防止の値。最初からある募集は null */
   clientRequestId: string | null;
