@@ -139,6 +139,5 @@ export function devEventState(
   if (record.status === 'cancelled') return 'cancelled';
   if (now > new Date(record.endsAt)) return 'ended';
   if (now >= new Date(record.startsAt)) return 'ongoing';
-  if (record.status === 'closed') return 'closed';
   return countApplications(db, record.id, 'approved') >= record.capacity ? 'full' : 'open';
 }

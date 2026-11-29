@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { useResource } from '../../app/useResource';
@@ -28,9 +36,20 @@ import {
   NAGOYA_WARDS,
   TARGET_LEVELS,
 } from './eventRules';
-import { kindLabel, levelLabel, municipalityLabel, toDateParts, wardLabel } from './format';
+import {
+  areaLabel,
+  formatDateTimeRange,
+  formatFee,
+  kindLabel,
+  levelLabel,
+  levelsLabel,
+  municipalityLabel,
+  toDateParts,
+  wardLabel,
+} from './format';
 import { useEventRepository } from './repositoryContext';
 import type {
+  CreateEventInput,
   CreateEventRejection,
   EventDetail,
   EventLocation,
@@ -104,8 +123,9 @@ function createRequestId() {
 }
 
 /**
- * SCR-007 募集作成（EVT-01）。サイクル1は作成だけ。
- * 編集と公開前の確認（M-02）は含めない。
+ * SCR-007 募集作成（EVT-01）。入力 → 公開前の確認 → 公開。
+ * 限定公開では編集がなく住所の誤りを直せないため、公開の前に日時・開催地・住所を確かめる
+ * （docs/06の14-3、SD-18【2026-11-30 ユーザーの決定】）。編集は一般公開の前（M-02）。
  */
 export function CreateEventPage() {
   useDocumentTitle('募集を作る');
@@ -124,6 +144,11 @@ function CreateEventForm() {
   const [validated, setValidated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // 公開前の確認で示す内容。null なら入力中
+  const [confirming, setConfirming] = useState<CreateEventInput | null>(null);
+  const confirmHeadingRef = useRef<HTMLHeadingElement>(null);
+  // 誤りがあったときに移る項目。入力欄を描いた後に移る
+  const pendingFocusRef = useRef<EventFormField | null>(null);
   // 公開に成功した後の移動は、確認せずに通す
   const createdRef = useRef(false);
   // 状態の更新を待たずに、二重の送信を止める
@@ -205,6 +230,18 @@ function CreateEventForm() {
     if (submitError) submitErrorRef.current?.focus();
   }, [submitError]);
 
+  // 確認に移ったら、確認の見出しへ移る
+  useEffect(() => {
+    if (confirming) confirmHeadingRef.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
+    const field = pendingFocusRef.current;
+    if (!field) return;
+    pendingFocusRef.current = null;
+    document.getElementById(fieldId(field))?.focus();
+  }, [errors, confirming]);
+
   const updateMany = (changes: Partial<EventFormValues>) => {
     const next = { ...values, ...changes };
     setValues(next);
@@ -218,26 +255,54 @@ function CreateEventForm() {
     updateMany({ [field]: value });
   };
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submittingRef.current) return;
-    setSubmitError(null);
-    if (blocker.state === 'blocked') blocker.reset();
-
+  /**
+   * 入力を確かめる。誤りがあれば誤りを示し、最初の誤りの項目へ移る。
+   * 確認から戻った場合は入力欄がまだないため、描いた後に移る。
+   */
+  const validate = () => {
     const result = validateEventForm(values, new Date(), clientRequestId);
     setValidated(true);
     if (!result.ok) {
       setErrors(result.errors);
-      const first = FIELD_ORDER.find((field) => result.errors[field]);
-      if (first) document.getElementById(fieldId(first))?.focus();
-      return;
+      pendingFocusRef.current = FIELD_ORDER.find((field) => result.errors[field]) ?? null;
+      return null;
     }
     setErrors({});
+    return result.input;
+  };
+
+  /** 入力を確かめ、公開前の確認へ移る。まだ送らない。 */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitError(null);
+    if (blocker.state === 'blocked') blocker.reset();
+    const input = validate();
+    if (input) setConfirming(input);
+  };
+
+  const backToForm = () => {
+    if (submittingRef.current) return;
+    setSubmitError(null);
+    if (blocker.state === 'blocked') blocker.reset();
+    setConfirming(null);
+  };
+
+  const publish = async () => {
+    if (submittingRef.current) return;
+    setSubmitError(null);
+    if (blocker.state === 'blocked') blocker.reset();
+
+    // 確認している間に開始の日時が過ぎた場合などは、入力に戻して誤りを示す
+    const input = validate();
+    if (!input) {
+      setConfirming(null);
+      return;
+    }
 
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const created = await repository.createEvent(result.input);
+      const created = await repository.createEvent(input);
       if (created.status === 'created') {
         const state: EventDetailLocationState = { justCreated: true };
         createdRef.current = true;
@@ -269,340 +334,461 @@ function CreateEventForm() {
         <RequiredMark required /> の項目は、入力が必要です。
       </p>
 
-      <CopyFromEvent
-        initialEventId={copyFromId}
-        loading={copy.status === 'loading'}
-        dirty={dirty}
-        onCopy={copyFrom}
-      />
-      {/* 主催した募集の一覧を出せない場合（読み込み中・ない）も、複製の結果は示す */}
-      {copy.status === 'loading' && (
-        <p role="status" className="mt-3 text-muted">
-          複製する募集を読み込んでいます
-        </p>
+      {confirming ? (
+        <PublishConfirm
+          input={confirming}
+          headingRef={confirmHeadingRef}
+          submitting={submitting}
+          actions={
+            <>
+              {submitError && (
+                <p
+                  ref={submitErrorRef}
+                  role="alert"
+                  tabIndex={-1}
+                  className="mb-3 font-bold text-danger outline-none"
+                >
+                  {submitError}
+                </p>
+              )}
+              {blocker.state === 'blocked' ? (
+                <LeaveConfirm
+                  onContinue={() => {
+                    blocker.reset();
+                  }}
+                  onLeave={() => {
+                    blocker.proceed();
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <Button
+                    disabled={submitting}
+                    onClick={() => {
+                      void publish();
+                    }}
+                  >
+                    {submitting ? '公開しています' : '公開する'}
+                  </Button>
+                  <Button variant="text" disabled={submitting} onClick={backToForm}>
+                    入力に戻る
+                  </Button>
+                </div>
+              )}
+            </>
+          }
+        />
+      ) : (
+        renderForm()
       )}
-      {copy.status === 'done' && (
-        <p role="status" className="mt-3 font-bold text-success">
-          「{copy.title}」の内容を入れました。日時を選んでください。
-        </p>
-      )}
-      {copy.status === 'error' && (
-        <p role="alert" className="mt-3 font-bold text-danger">
-          {copy.message}
-        </p>
-      )}
+    </div>
+  );
 
-      <form
-        noValidate
-        aria-label="募集の内容"
-        onSubmit={(event) => {
-          void onSubmit(event);
-        }}
-        className="mt-6 flex flex-col gap-6"
-      >
-        <FieldSection
-          id="public-fields"
-          title="全員に公開する項目"
-          badge={<Badge>全員に公開</Badge>}
-          tone="public"
+  function renderForm() {
+    return (
+      <>
+        <CopyFromEvent
+          initialEventId={copyFromId}
+          loading={copy.status === 'loading'}
+          dirty={dirty}
+          onCopy={copyFrom}
+        />
+        {/* 主催した募集の一覧を出せない場合（読み込み中・ない）も、複製の結果は示す */}
+        {copy.status === 'loading' && (
+          <p role="status" className="mt-3 text-muted">
+            複製する募集を読み込んでいます
+          </p>
+        )}
+        {copy.status === 'done' && (
+          <p role="status" className="mt-3 font-bold text-success">
+            「{copy.title}」の内容を入れました。日時を選んでください。
+          </p>
+        )}
+        {copy.status === 'error' && (
+          <p role="alert" className="mt-3 font-bold text-danger">
+            {copy.message}
+          </p>
+        )}
+
+        <form
+          noValidate
+          aria-label="募集の内容"
+          onSubmit={onSubmit}
+          className="mt-6 flex flex-col gap-6"
         >
-          <FormField
-            id="event-title"
-            label="タイトル"
-            required
-            error={errors.title}
-            counter={{ value: values.title, max: EVENT_LIMITS.titleMax }}
+          <FieldSection
+            id="public-fields"
+            title="全員に公開する項目"
+            badge={<Badge>全員に公開</Badge>}
+            tone="public"
           >
-            {(control) => (
-              <input
-                {...control}
-                type="text"
-                placeholder="例：初心者歓迎！土曜午後の練習"
-                value={values.title}
-                onChange={(event) => {
-                  update('title', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
-            )}
-          </FormField>
+            <FormField
+              id="event-title"
+              label="タイトル"
+              required
+              error={errors.title}
+              counter={{ value: values.title, max: EVENT_LIMITS.titleMax }}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="text"
+                  placeholder="例：初心者歓迎！土曜午後の練習"
+                  value={values.title}
+                  onChange={(event) => {
+                    update('title', event.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </FormField>
 
-          <ScheduleField
-            values={values}
-            errors={errors}
-            nextDay={schedule?.nextDay ?? false}
-            onChange={(field, value) => {
-              update(field, value);
-            }}
-          />
+            <ScheduleField
+              values={values}
+              errors={errors}
+              nextDay={schedule?.nextDay ?? false}
+              onChange={(field, value) => {
+                update(field, value);
+              }}
+            />
 
-          <FormField
-            id="event-municipality"
-            label="開催地（市町村）"
-            required
-            error={errors.municipality}
-          >
-            {(control) => (
-              <select
-                {...control}
-                value={values.municipality}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  const municipality = isMunicipality(value) ? value : '';
-                  // 名古屋市以外に変えたら、区の選択を外す
-                  updateMany({
-                    municipality,
-                    ward: municipality === 'nagoya' ? values.ward : '',
-                  });
-                }}
-                className={INPUT_CLASS}
-              >
-                <option value="">選んでください</option>
-                {MUNICIPALITIES.map((municipality) => (
-                  <option key={municipality} value={municipality}>
-                    {municipalityLabel(municipality)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-
-          {values.municipality === 'nagoya' && (
-            <FormField id="event-ward" label="区" required error={errors.ward}>
+            <FormField
+              id="event-municipality"
+              label="開催地（市町村）"
+              required
+              error={errors.municipality}
+            >
               {(control) => (
                 <select
                   {...control}
-                  value={values.ward}
+                  value={values.municipality}
                   onChange={(event) => {
                     const value = event.target.value;
-                    update('ward', isNagoyaWard(value) ? value : '');
+                    const municipality = isMunicipality(value) ? value : '';
+                    // 名古屋市以外に変えたら、区の選択を外す
+                    updateMany({
+                      municipality,
+                      ward: municipality === 'nagoya' ? values.ward : '',
+                    });
                   }}
                   className={INPUT_CLASS}
                 >
                   <option value="">選んでください</option>
-                  {NAGOYA_WARDS.map((ward) => (
-                    <option key={ward} value={ward}>
-                      {wardLabel(ward)}
+                  {MUNICIPALITIES.map((municipality) => (
+                    <option key={municipality} value={municipality}>
+                      {municipalityLabel(municipality)}
                     </option>
                   ))}
                 </select>
               )}
             </FormField>
-          )}
 
-          <TargetLevelField
-            value={values.targetLevels}
-            error={errors.targetLevels}
-            onChange={(levels) => {
-              update('targetLevels', levels);
-            }}
-          />
-
-          <FormField id="event-kind" label="種別" error={errors.kind}>
-            {(control) => (
-              <select
-                {...control}
-                value={values.kind}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  update('kind', isEventKind(value) ? value : '');
-                }}
-                className={`${INPUT_CLASS} max-w-48`}
-              >
-                <option value="">選ばない</option>
-                {EVENT_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind)}
-                  </option>
-                ))}
-              </select>
+            {values.municipality === 'nagoya' && (
+              <FormField id="event-ward" label="区" required error={errors.ward}>
+                {(control) => (
+                  <select
+                    {...control}
+                    value={values.ward}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      update('ward', isNagoyaWard(value) ? value : '');
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">選んでください</option>
+                    {NAGOYA_WARDS.map((ward) => (
+                      <option key={ward} value={ward}>
+                        {wardLabel(ward)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </FormField>
             )}
-          </FormField>
 
-          <FormField id="event-capacity" label="募集人数" required error={errors.capacity}>
-            {(control) => (
-              <div className="flex items-center gap-2">
+            <TargetLevelField
+              value={values.targetLevels}
+              error={errors.targetLevels}
+              onChange={(levels) => {
+                update('targetLevels', levels);
+              }}
+            />
+
+            <FormField id="event-kind" label="種別" error={errors.kind}>
+              {(control) => (
+                <select
+                  {...control}
+                  value={values.kind}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    update('kind', isEventKind(value) ? value : '');
+                  }}
+                  className={`${INPUT_CLASS} max-w-48`}
+                >
+                  <option value="">選ばない</option>
+                  {EVENT_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kindLabel(kind)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
+
+            <FormField id="event-capacity" label="募集人数" required error={errors.capacity}>
+              {(control) => (
+                <div className="flex items-center gap-2">
+                  <input
+                    {...control}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={values.capacity}
+                    onChange={(event) => {
+                      update('capacity', event.target.value);
+                    }}
+                    className={`${INPUT_CLASS} max-w-32`}
+                  />
+                  <span aria-hidden="true">人</span>
+                </div>
+              )}
+            </FormField>
+
+            <FormField
+              id="event-fee"
+              label="参加費"
+              required
+              hint="アプリの中では支払えません。"
+              error={errors.fee}
+            >
+              {(control) => (
+                <div className="flex items-center gap-2">
+                  <input
+                    {...control}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={values.fee}
+                    onChange={(event) => {
+                      update('fee', event.target.value);
+                    }}
+                    className={`${INPUT_CLASS} max-w-40`}
+                  />
+                  <span aria-hidden="true">円</span>
+                </div>
+              )}
+            </FormField>
+
+            <FormField
+              id="event-description"
+              label="説明"
+              hint="住所や連絡先は書かないでください。"
+              error={errors.description}
+              counter={{ value: values.description, max: EVENT_LIMITS.descriptionMax }}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={6}
+                  value={values.description}
+                  onChange={(event) => {
+                    update('description', event.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="event-belongings"
+              label="持ち物"
+              error={errors.belongings}
+              counter={{ value: values.belongings, max: EVENT_LIMITS.belongingsMax }}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={3}
+                  value={values.belongings}
+                  onChange={(event) => {
+                    update('belongings', event.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </FormField>
+          </FieldSection>
+
+          <FieldSection
+            id="private-fields"
+            title="承認された人だけに見せる項目"
+            badge={<Badge tone="accent">承認された人だけ</Badge>}
+            tone="private"
+          >
+            <FormField
+              id="event-address"
+              label="開催場所住所"
+              required
+              error={errors.address}
+              counter={{ value: values.address, max: EVENT_LIMITS.addressMax }}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={2}
+                  value={values.address}
+                  onChange={(event) => {
+                    update('address', event.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id="event-venueName"
+              label="施設名"
+              error={errors.venueName}
+              counter={{ value: values.venueName, max: EVENT_LIMITS.venueNameMax }}
+            >
+              {(control) => (
                 <input
                   {...control}
                   type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={values.capacity}
+                  value={values.venueName}
                   onChange={(event) => {
-                    update('capacity', event.target.value);
+                    update('venueName', event.target.value);
                   }}
-                  className={`${INPUT_CLASS} max-w-32`}
+                  className={INPUT_CLASS}
                 />
-                <span aria-hidden="true">人</span>
-              </div>
-            )}
-          </FormField>
+              )}
+            </FormField>
 
-          <FormField
-            id="event-fee"
-            label="参加費"
-            required
-            hint="アプリの中では支払えません。"
-            error={errors.fee}
-          >
-            {(control) => (
-              <div className="flex items-center gap-2">
-                <input
+            <FormField
+              id="event-note"
+              label="集合場所など"
+              error={errors.note}
+              counter={{ value: values.note, max: EVENT_LIMITS.noteMax }}
+            >
+              {(control) => (
+                <textarea
                   {...control}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={values.fee}
+                  rows={3}
+                  value={values.note}
                   onChange={(event) => {
-                    update('fee', event.target.value);
+                    update('note', event.target.value);
                   }}
-                  className={`${INPUT_CLASS} max-w-40`}
+                  className={INPUT_CLASS}
                 />
-                <span aria-hidden="true">円</span>
+              )}
+            </FormField>
+          </FieldSection>
+
+          {/* 下に固定せず、フォームの一番下に置く（2026-11-27 ユーザーの決定）。
+            やめる前の確認は、出したときに「入力を続ける」へ移り、画面に入る */}
+          <div className="mb-8">
+            {blocker.state === 'blocked' ? (
+              <LeaveConfirm
+                onContinue={() => {
+                  blocker.reset();
+                }}
+                onLeave={() => {
+                  blocker.proceed();
+                }}
+              />
+            ) : (
+              // 「公開する」を目立たせ、「やめる」は下に控えめに置く（2026-11-26）
+              <div className="flex flex-col gap-1">
+                <Button type="submit">内容を確認する</Button>
+                <Button variant="text" onClick={leave}>
+                  やめる
+                </Button>
               </div>
             )}
-          </FormField>
+          </div>
+        </form>
+      </>
+    );
+  }
+}
 
-          <FormField
-            id="event-description"
-            label="説明"
-            hint="住所や連絡先は書かないでください。"
-            error={errors.description}
-            counter={{ value: values.description, max: EVENT_LIMITS.descriptionMax }}
-          >
-            {(control) => (
-              <textarea
-                {...control}
-                rows={6}
-                value={values.description}
-                onChange={(event) => {
-                  update('description', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
-            )}
-          </FormField>
+interface PublishConfirmProps {
+  input: CreateEventInput;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  submitting: boolean;
+  actions: ReactNode;
+}
 
-          <FormField
-            id="event-belongings"
-            label="持ち物"
-            error={errors.belongings}
-            counter={{ value: values.belongings, max: EVENT_LIMITS.belongingsMax }}
-          >
-            {(control) => (
-              <textarea
-                {...control}
-                rows={3}
-                value={values.belongings}
-                onChange={(event) => {
-                  update('belongings', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
-            )}
-          </FormField>
+/**
+ * 公開前の確認（SD-18【2026-11-30 ユーザーの決定】）。
+ * 公開した後は直せないため、日時・開催地・住所をはっきり示す。
+ */
+function PublishConfirm({ input, headingRef, submitting, actions }: PublishConfirmProps) {
+  return (
+    <section aria-labelledby="publish-confirm-heading" aria-busy={submitting} className="mt-2">
+      <h2
+        id="publish-confirm-heading"
+        ref={headingRef}
+        tabIndex={-1}
+        className="mb-2 text-lg font-bold outline-none"
+      >
+        公開前の確認
+      </h2>
+      <p className="mb-4 font-bold text-danger">
+        公開した後は、内容を直せません。誤りがあった場合は、中止して作り直すことになります。
+        特に日時・開催地・住所を確かめてください。
+      </p>
+
+      <div className="flex flex-col gap-6">
+        <FieldSection
+          id="confirm-public"
+          title="全員に公開する項目"
+          badge={<Badge>全員に公開</Badge>}
+          tone="public"
+        >
+          <dl className="flex flex-col gap-3">
+            <ConfirmItem term="タイトル">{input.title}</ConfirmItem>
+            <ConfirmItem term="日時">
+              {formatDateTimeRange(input.startsAt, input.endsAt)}
+            </ConfirmItem>
+            <ConfirmItem term="開催地">{areaLabel(input.area)}</ConfirmItem>
+            <ConfirmItem term="対象レベル">{levelsLabel(input.targetLevels)}</ConfirmItem>
+            {input.kind && <ConfirmItem term="種別">{kindLabel(input.kind)}</ConfirmItem>}
+            <ConfirmItem term="募集人数">{input.capacity}人</ConfirmItem>
+            <ConfirmItem term="参加費">{formatFee(input.fee)}</ConfirmItem>
+            {input.description && <ConfirmItem term="説明">{input.description}</ConfirmItem>}
+            {input.belongings && <ConfirmItem term="持ち物">{input.belongings}</ConfirmItem>}
+          </dl>
         </FieldSection>
 
         <FieldSection
-          id="private-fields"
+          id="confirm-private"
           title="承認された人だけに見せる項目"
           badge={<Badge tone="accent">承認された人だけ</Badge>}
           tone="private"
         >
-          <FormField
-            id="event-address"
-            label="開催場所住所"
-            required
-            error={errors.address}
-            counter={{ value: values.address, max: EVENT_LIMITS.addressMax }}
-          >
-            {(control) => (
-              <textarea
-                {...control}
-                rows={2}
-                value={values.address}
-                onChange={(event) => {
-                  update('address', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
+          <dl className="flex flex-col gap-3">
+            <ConfirmItem term="開催場所住所">{input.location.address}</ConfirmItem>
+            {input.location.venueName && (
+              <ConfirmItem term="施設名">{input.location.venueName}</ConfirmItem>
             )}
-          </FormField>
-
-          <FormField
-            id="event-venueName"
-            label="施設名"
-            error={errors.venueName}
-            counter={{ value: values.venueName, max: EVENT_LIMITS.venueNameMax }}
-          >
-            {(control) => (
-              <input
-                {...control}
-                type="text"
-                value={values.venueName}
-                onChange={(event) => {
-                  update('venueName', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
+            {input.location.note && (
+              <ConfirmItem term="集合場所など">{input.location.note}</ConfirmItem>
             )}
-          </FormField>
-
-          <FormField
-            id="event-note"
-            label="集合場所など"
-            error={errors.note}
-            counter={{ value: values.note, max: EVENT_LIMITS.noteMax }}
-          >
-            {(control) => (
-              <textarea
-                {...control}
-                rows={3}
-                value={values.note}
-                onChange={(event) => {
-                  update('note', event.target.value);
-                }}
-                className={INPUT_CLASS}
-              />
-            )}
-          </FormField>
+          </dl>
         </FieldSection>
 
-        {/* 下に固定せず、フォームの一番下に置く（2026-11-27 ユーザーの決定）。
-            やめる前の確認は、出したときに「入力を続ける」へ移り、画面に入る */}
-        <div className="mb-8">
-          {submitError && (
-            <p
-              ref={submitErrorRef}
-              role="alert"
-              tabIndex={-1}
-              className="mb-3 font-bold text-danger outline-none"
-            >
-              {submitError}
-            </p>
-          )}
-          {blocker.state === 'blocked' ? (
-            <LeaveConfirm
-              onContinue={() => {
-                blocker.reset();
-              }}
-              onLeave={() => {
-                blocker.proceed();
-              }}
-            />
-          ) : (
-            // 「公開する」を目立たせ、「やめる」は下に控えめに置く（2026-11-26）
-            <div className="flex flex-col gap-1">
-              <Button type="submit" disabled={submitting}>
-                {submitting ? '公開しています' : '公開する'}
-              </Button>
-              <Button variant="text" disabled={submitting} onClick={leave}>
-                やめる
-              </Button>
-            </div>
-          )}
-        </div>
-      </form>
+        <div className="mb-8">{actions}</div>
+      </div>
+    </section>
+  );
+}
+
+function ConfirmItem({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted">{term}</dt>
+      <dd className="font-bold break-words whitespace-pre-wrap">{children}</dd>
     </div>
   );
 }

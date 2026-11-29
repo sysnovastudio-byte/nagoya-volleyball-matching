@@ -155,7 +155,7 @@ describe('募集の絞り込み（EVT-05）', () => {
     expect(items.map((event) => event.id)).toContain('dev-easy-morning');
   });
 
-  it('受付の状態（受付中／満員）で絞り込む。締切は、どちらにも含めない', async () => {
+  it('受付の状態（受付中／満員）で絞り込む。MVPには締切がないため、どちらかに入る', async () => {
     const { repository } = setup();
     const all = (await repository.listEvents(undefined, NONE)).items;
     const open = (await repository.listEvents(undefined, { ...NONE, availability: 'open' })).items;
@@ -165,7 +165,7 @@ describe('募集の絞り込み（EVT-05）', () => {
     expect(full.length).toBeGreaterThan(0);
     expect(open.every((event) => event.state === 'open')).toBe(true);
     expect(full.every((event) => event.state === 'full')).toBe(true);
-    expect(open.length + full.length).toBe(all.filter((event) => event.state !== 'closed').length);
+    expect(open.length + full.length).toBe(all.length);
   });
 
   it('開催日の範囲で絞り込む。両端の日を含む', async () => {
