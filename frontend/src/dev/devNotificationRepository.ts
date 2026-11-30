@@ -41,7 +41,8 @@ export function createDevNotificationRepository({
     if (!user) return [];
     const since = now().getTime() - RETENTION_MS;
     return db.notifications.filter(
-      (item) => item.userId === user.id && item.createdAt.getTime() > since,
+      (item) =>
+        item.userId === user.id && item.deletedAt === null && item.createdAt.getTime() > since,
     );
   };
 
@@ -101,6 +102,14 @@ export function createDevNotificationRepository({
         }
       }
       return Promise.resolve();
+    },
+
+    deleteMine: (notificationId) => {
+      // 自分の通知だけ。他人の通知・ない通知・削除済みは、どれも同じに扱う
+      const record = mine().find((item) => item.id === notificationId);
+      if (!record) return Promise.resolve({ status: 'notFound' });
+      record.deletedAt = now();
+      return Promise.resolve({ status: 'deleted' });
     },
   };
 }

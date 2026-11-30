@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateEventInput, EventListResult } from '../features/events/types';
+import type { PublicEvent } from '../features/events/types';
 import { createDevDatabase } from './devDatabase';
+import { DEV_FILLER_EVENT_COUNT } from './devEvents';
 import { createDevEventRepository } from './devEventRepository';
 import { createDevSession } from './devSession';
 
@@ -19,6 +21,7 @@ const PUBLIC_KEYS = [
   'startsAt',
   'state',
   'targetLevels',
+  'thumbnailUrl',
   'title',
 ];
 
@@ -41,6 +44,11 @@ function setup({ userId = null, pageSize }: { userId?: string | null; pageSize?:
   return { db, session, repository, advance };
 }
 
+/** ページ分けの確認用の募集（豊橋市）を除く。 */
+function withoutFillers(items: PublicEvent[]) {
+  return items.filter((event) => !event.id.startsWith('dev-filler-'));
+}
+
 let requestCount = 0;
 function input(overrides: Partial<CreateEventInput> = {}): CreateEventInput {
   requestCount += 1;
@@ -57,15 +65,18 @@ function input(overrides: Partial<CreateEventInput> = {}): CreateEventInput {
     capacity: 10,
     fee: 500,
     location: { venueName: 'ダミー体育館Z', address: 'ダミー住所Z（架空）', note: null },
+    websiteUrl: null,
+    photos: [],
+    photoConsent: false,
     ...overrides,
   };
 }
 
 describe('募集の一覧', () => {
   it('開催前の募集だけを、開催日時の順に返す', async () => {
-    const { items, nextCursor } = await setup().repository.listEvents();
+    const { items, total } = await setup().repository.listEvents();
 
-    expect(items.map((event) => event.id)).toEqual([
+    expect(withoutFillers(items).map((event) => event.id)).toEqual([
       'dev-b-full',
       'dev-beginner-afternoon',
       'dev-easy-morning',
@@ -73,13 +84,14 @@ describe('募集の一覧', () => {
       'dev-spike-practice',
       'dev-family-morning',
     ]);
-    expect(nextCursor).toBeNull();
+    // ページ分けの確認用の募集（豊橋市）を含めた総数
+    expect(total).toBe(6 + DEV_FILLER_EVENT_COUNT);
   });
 
   it('状態と残り枠を計算して返す', async () => {
     const { items } = await setup().repository.listEvents();
 
-    expect(items.map(({ state, remaining }) => [state, remaining])).toEqual([
+    expect(withoutFillers(items).map(({ state, remaining }) => [state, remaining])).toEqual([
       ['full', 0],
       ['open', 3],
       ['full', 0],
@@ -97,18 +109,17 @@ describe('募集の一覧', () => {
     }
   });
 
-  it('続きを、重複も抜けもなく返す', async () => {
-    const { repository } = setup({ pageSize: 2 });
+  it('1ページ10件で、ページを重複も抜けもなく返す。範囲の外は空', async () => {
+    const { repository } = setup();
     const ids: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const page: EventListResult = await repository.listEvents(cursor);
-      ids.push(...page.items.map((event) => event.id));
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
+    const first: EventListResult = await repository.listEvents({ page: 1 });
+    const second = await repository.listEvents({ page: 2 });
+    ids.push(...first.items.map((event) => event.id), ...second.items.map((event) => event.id));
 
-    expect(ids).toHaveLength(6);
-    expect(new Set(ids).size).toBe(6);
+    expect(first.items).toHaveLength(10);
+    expect(ids).toHaveLength(first.total);
+    expect(new Set(ids).size).toBe(first.total);
+    expect((await repository.listEvents({ page: 3 })).items).toEqual([]);
   });
 });
 
@@ -122,10 +133,12 @@ describe('募集の絞り込み（EVT-05）', () => {
   };
 
   it('名古屋市の区で絞り込む', async () => {
-    const { items } = await setup().repository.listEvents(undefined, {
-      ...NONE,
-      municipality: 'nagoya',
-      ward: 'nakamura',
+    const { items } = await setup().repository.listEvents({
+      filter: {
+        ...NONE,
+        municipality: 'nagoya',
+        ward: 'nakamura',
+      },
     });
 
     expect(items.map((event) => event.id)).toEqual([
@@ -135,18 +148,22 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('名古屋市以外の市町村で絞り込む', async () => {
-    const { items } = await setup().repository.listEvents(undefined, {
-      ...NONE,
-      municipality: 'ichinomiya',
+    const { items } = await setup().repository.listEvents({
+      filter: {
+        ...NONE,
+        municipality: 'ichinomiya',
+      },
     });
 
     expect(items.map((event) => event.id)).toEqual(['dev-weekday-night']);
   });
 
   it('名古屋市で区を指定しなければ、名古屋市のすべての区の募集を返す', async () => {
-    const { items } = await setup().repository.listEvents(undefined, {
-      ...NONE,
-      municipality: 'nagoya',
+    const { items } = await setup().repository.listEvents({
+      filter: {
+        ...NONE,
+        municipality: 'nagoya',
+      },
     });
 
     expect(items.map((event) => event.id)).not.toContain('dev-weekday-night');
@@ -157,22 +174,24 @@ describe('募集の絞り込み（EVT-05）', () => {
 
   it('受付の状態（受付中／満員）で絞り込む。MVPには締切がないため、どちらかに入る', async () => {
     const { repository } = setup();
-    const all = (await repository.listEvents(undefined, NONE)).items;
-    const open = (await repository.listEvents(undefined, { ...NONE, availability: 'open' })).items;
-    const full = (await repository.listEvents(undefined, { ...NONE, availability: 'full' })).items;
+    const all = await repository.listEvents({ filter: NONE });
+    const open = await repository.listEvents({ filter: { ...NONE, availability: 'open' } });
+    const full = await repository.listEvents({ filter: { ...NONE, availability: 'full' } });
 
-    expect(open.length).toBeGreaterThan(0);
-    expect(full.length).toBeGreaterThan(0);
-    expect(open.every((event) => event.state === 'open')).toBe(true);
-    expect(full.every((event) => event.state === 'full')).toBe(true);
-    expect(open.length + full.length).toBe(all.length);
+    expect(open.items.length).toBeGreaterThan(0);
+    expect(full.items.length).toBeGreaterThan(0);
+    expect(open.items.every((event) => event.state === 'open')).toBe(true);
+    expect(full.items.every((event) => event.state === 'full')).toBe(true);
+    expect(open.total + full.total).toBe(all.total);
   });
 
   it('開催日の範囲で絞り込む。両端の日を含む', async () => {
-    const { items } = await setup().repository.listEvents(undefined, {
-      ...NONE,
-      dateFrom: '2026-12-03',
-      dateTo: '2026-12-06',
+    const { items } = await setup().repository.listEvents({
+      filter: {
+        ...NONE,
+        dateFrom: '2026-12-03',
+        dateTo: '2026-12-06',
+      },
     });
 
     expect(items.map((event) => event.id)).toEqual([
@@ -183,26 +202,28 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('条件に合っても、開催前でない募集・中止・非表示は返さない', async () => {
-    const { items } = await setup().repository.listEvents(undefined, {
-      ...NONE,
-      municipality: 'nagoya',
-      ward: 'naka',
+    const { items } = await setup().repository.listEvents({
+      filter: {
+        ...NONE,
+        municipality: 'nagoya',
+        ward: 'naka',
+      },
     });
 
     expect(items).toEqual([]);
   });
 
-  it('続きも、同じ条件で返す', async () => {
+  it('次のページも、同じ条件で返す。総数は条件に合う数', async () => {
     const { repository } = setup({ pageSize: 1 });
     const filter = { ...NONE, municipality: 'nagoya' as const, ward: 'nakamura' as const };
-    const first = await repository.listEvents(undefined, filter);
-    const second = await repository.listEvents(first.nextCursor ?? undefined, filter);
+    const first = await repository.listEvents({ filter, page: 1 });
+    const second = await repository.listEvents({ filter, page: 2 });
 
     expect([...first.items, ...second.items].map((event) => event.id)).toEqual([
       'dev-beginner-afternoon',
       'dev-family-morning',
     ]);
-    expect(second.nextCursor).toBeNull();
+    expect(second.total).toBe(2);
   });
 });
 
@@ -222,7 +243,7 @@ describe('募集の詳細', () => {
     const event = await setup({ userId: HOST_ID }).repository.getEvent(HOSTED_EVENT);
 
     expect(Object.keys(event ?? {}).sort()).toEqual(
-      [...PUBLIC_KEYS, 'hostSummary', 'isHost', 'myApplication'].sort(),
+      [...PUBLIC_KEYS, 'hostSummary', 'isHost', 'myApplication', 'photos', 'websiteUrl'].sort(),
     );
     expect(event?.isHost).toBe(true);
     expect(event?.myApplication).toBeNull();

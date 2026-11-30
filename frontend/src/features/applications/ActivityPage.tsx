@@ -9,6 +9,7 @@ import { formatDateTimeRange } from '../events/format';
 import { useEventRepository } from '../events/repositoryContext';
 import type { MyEvent } from '../events/types';
 import { ApplicationStatusBadge } from './ApplicationStatusBadge';
+import { HideParticipationAction } from './HideParticipationAction';
 import { OwnApplicationActions } from './OwnApplicationActions';
 import {
   isPast,
@@ -233,6 +234,9 @@ function ParticipationItem({ item, onChanged }: { item: MyParticipation; onChang
           />
         </div>
       )}
+      <div className="mt-2 flex empty:hidden">
+        <HideParticipationAction item={item} onChanged={onChanged} />
+      </div>
     </li>
   );
 }

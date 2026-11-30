@@ -73,6 +73,17 @@ export function EventCard({ event }: EventCardProps) {
         </p>
         <p className="text-muted">主催：{event.hostNickname}</p>
       </div>
+      {/* 1枚目の写真の小さい版（2026-11-30 ユーザーの決定）。内容は文字で示すため、読み上げでは飛ばす */}
+      {event.thumbnailUrl && (
+        <img
+          src={event.thumbnailUrl}
+          alt=""
+          width={64}
+          height={64}
+          loading="lazy"
+          className="size-16 shrink-0 self-start rounded-xl border border-line object-cover"
+        />
+      )}
     </article>
   );
 }

@@ -91,6 +91,15 @@ export type OwnActionRejection =
 export type OwnActionResult =
   { status: 'done' } | { status: 'rejected'; reason: OwnActionRejection };
 
+/** 「応募一覧」からの削除を断る理由。 */
+export type HideParticipationRejection =
+  | 'notFound'
+  /** 承認待ち・承認済みで、募集が終わっていない */
+  | 'notHideable';
+
+export type HideParticipationResult =
+  { status: 'done' } | { status: 'rejected'; reason: HideParticipationRejection };
+
 /**
  * 応募者一覧の1人分。応募者のプロフィールは、ログイン済みに公開する項目だけ。
  * 同じ人が再応募した場合は、最新の応募だけ（履歴の表示は公開後、M-14）。
@@ -172,8 +181,13 @@ export interface ApplicationRepository {
   retractApplication(applicationId: string): Promise<OwnActionResult>;
   /** 自分が主催する募集の応募者。docs/06の6-5の list_event_applicants【提案・未承認】に対応する */
   listApplicants(eventId: string): Promise<ApplicantListResult>;
-  /** 自分の応募。終了・中止した募集の分も返す。募集ごとに最新の応募だけ */
+  /** 自分の応募。終了・中止した募集の分も返す。募集ごとに最新の応募だけ。本人が削除したものは返さない */
   getMyParticipations(): Promise<MyParticipation[]>;
+  /**
+   * 自分の応募を「応募一覧」から削除する（2026-11-30 ユーザーの決定）。行は消さず、本人の一覧から隠す。
+   * 却下・キャンセル・取り下げ・承認取り消しと、終了・中止・非表示の募集だけ。本番は docs/13の PR 4
+   */
+  hideParticipation(applicationId: string): Promise<HideParticipationResult>;
 }
 
 /** 回数の上限（docs/11の4-5）。 */

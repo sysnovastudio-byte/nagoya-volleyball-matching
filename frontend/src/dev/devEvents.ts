@@ -1,5 +1,5 @@
 import type { ApplicationStatus, RevokeReason } from '../features/applications/types';
-import type { EventLocation, PublicEvent } from '../features/events/types';
+import type { EventLocation, EventPhoto, PublicEvent } from '../features/events/types';
 import { DEV_MEMBER_IDS } from './devUsers';
 import { markDevModule } from './marker';
 
@@ -9,14 +9,24 @@ markDevModule('DEV-ONLY-DUMMY-DATA:devEvents');
  * 【開発専用】保存されている募集の形。画面に返す前に、状態・残り枠・主催者の名前を決める。
  * 承認済みの人数は保存せず、応募から数える（docs/06の5-1）。
  */
-export interface DevEventRecord extends Omit<PublicEvent, 'remaining' | 'state' | 'hostNickname'> {
+export interface DevEventRecord extends Omit<
+  PublicEvent,
+  'remaining' | 'state' | 'hostNickname' | 'thumbnailUrl'
+> {
   hostId: string;
   /** MVPには締切がない（docs/06の14-1・M-03、SD-05）ため、受付中か中止だけ */
   status: 'open' | 'cancelled';
   hidden: boolean;
   /** 作成した画面から送られた二重送信の防止の値。最初からある募集は null */
   clientRequestId: string | null;
+  /** サークルのホームページ。ない場合は省く */
+  websiteUrl?: string | null;
+  /** 写真。画面で作成したときだけ、画面の中のURLで持つ（ブラウザに保存しない） */
+  photos?: EventPhoto[];
 }
+
+/** ページ分け（1ページ10件）を確かめるための、架空の募集の数。 */
+export const DEV_FILLER_EVENT_COUNT = 12;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -55,6 +65,8 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       status: 'open',
       hidden: false,
       clientRequestId: null,
+      // 例示用の予約されたドメイン（実在のサークルではない）
+      websiteUrl: 'https://www.example.com/volleyball-circle',
     },
     {
       id: 'dev-easy-morning',
@@ -247,6 +259,24 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       hidden: false,
       clientRequestId: null,
     },
+    // ページ分けを確かめるための募集。ほかの募集の絞り込みの確認と混ざらないよう、豊橋市にする
+    ...Array.from({ length: DEV_FILLER_EVENT_COUNT }, (_, index): DevEventRecord => ({
+      id: `dev-filler-${String(index + 1).padStart(2, '0')}`,
+      title: `ダミーの練習会${String(index + 1)}（ページ分けの確認用）`,
+      startsAt: jst(now, 30 + index, 19),
+      endsAt: jst(now, 30 + index, 21),
+      area: { municipality: 'toyohashi', ward: null },
+      targetLevels: ['beginner', 'experienced'],
+      kind: null,
+      description: null,
+      belongings: null,
+      capacity: 8,
+      fee: 300,
+      hostId: 'dev-host-haru',
+      status: 'open',
+      hidden: false,
+      clientRequestId: null,
+    })),
   ];
 }
 
@@ -270,8 +300,16 @@ export function createDevLocations(): Map<string, EventLocation> {
     'dev-b-ended',
   ];
   const letters = 'ABCDEFGHIJKL';
-  return new Map(
-    ids.map((id, index) => {
+  const fillers = Array.from(
+    { length: DEV_FILLER_EVENT_COUNT },
+    (_, index): [string, EventLocation] => [
+      `dev-filler-${String(index + 1).padStart(2, '0')}`,
+      { venueName: null, address: `ダミー住所F${String(index + 1)}（架空）`, note: null },
+    ],
+  );
+  return new Map([
+    ...fillers,
+    ...ids.map((id, index): [string, EventLocation] => {
       const letter = letters.charAt(index);
       return [
         id,
@@ -282,7 +320,7 @@ export function createDevLocations(): Map<string, EventLocation> {
         },
       ];
     }),
-  );
+  ]);
 }
 
 /** 【開発専用】保存されている応募の形（docs/06の4-5の event_participants）。 */
@@ -301,6 +339,11 @@ export interface DevApplicationRecord {
   /** 承認を取り消した日時と理由。取り消した行だけ（docs/06の4-5） */
   revokedAt: Date | null;
   revokeReason: RevokeReason | null;
+  /**
+   * 本人が「応募一覧」から削除した日時（2026-11-30 ユーザーの決定）。行は消さず、本人の一覧だけから隠す。
+   * 主催者の応募者一覧と、回数（合計3回・1日20件）の数え方は変えない
+   */
+  hiddenByUserAt?: Date | null;
 }
 
 /** 帯で選べる利用者の応募。状態ごとの表示を確かめるためのもの。 */

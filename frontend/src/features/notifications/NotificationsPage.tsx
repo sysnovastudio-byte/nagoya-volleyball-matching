@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Link } from 'react-router';
+import { useToast } from '../../app/toastContext';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { useResource } from '../../app/useResource';
 import { Button, ButtonLink } from '../../components/ui/Button';
@@ -39,9 +40,12 @@ export function NotificationsPage() {
   );
 }
 
-function NotificationList({ items }: { items: NotificationItem[] }) {
+function NotificationList({ items: loaded }: { items: NotificationItem[] }) {
   const repository = useNotificationRepository();
   const unread = useUnreadNotifications();
+  // 削除した通知は、読み込み直さずに一覧から外す
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const items = loaded.filter((item) => !deletedIds.includes(item.id));
   const unreadIds = items.filter((item) => !item.read).map((item) => item.id);
   const unreadKey = unreadIds.join(',');
 
@@ -69,7 +73,14 @@ function NotificationList({ items }: { items: NotificationItem[] }) {
     <>
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
-          <NotificationRow key={item.id} item={item} />
+          <NotificationRow
+            key={item.id}
+            item={item}
+            onDeleted={() => {
+              setDeletedIds((ids) => [...ids, item.id]);
+              unread.refresh();
+            }}
+          />
         ))}
       </ul>
       {/* 作成から90日で削除する（DB-02） */}
@@ -78,7 +89,11 @@ function NotificationList({ items }: { items: NotificationItem[] }) {
   );
 }
 
-function NotificationRow({ item }: { item: NotificationItem }) {
+function NotificationRow({ item, onDeleted }: { item: NotificationItem; onDeleted: () => void }) {
+  const repository = useNotificationRepository();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const link = notificationLink(item);
   const { event } = item;
   const text = notificationText(item);
@@ -114,9 +129,40 @@ function NotificationRow({ item }: { item: NotificationItem }) {
         <span className="mx-1">・</span>
         {formatDateTimeRange(event.startsAt, event.endsAt)}
       </p>
-      <p className="mt-1 text-muted">
-        <time dateTime={item.createdAt}>{formatAppliedAt(item.createdAt)}</time>
-      </p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+        <p className="text-muted">
+          <time dateTime={item.createdAt}>{formatAppliedAt(item.createdAt)}</time>
+        </p>
+        {/* 自分の通知だけを削除できる（2026-11-30 ユーザーの決定） */}
+        <Button
+          variant="text"
+          size="small"
+          disabled={busy}
+          aria-label={`この通知を削除する（${text}）`}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            repository.deleteMine(item.id).then(
+              (result) => {
+                if (result.status === 'deleted') toast('通知を削除しました。');
+                // 見つからない通知は、すでに消えているため一覧から外す
+                onDeleted();
+              },
+              () => {
+                setBusy(false);
+                setError('削除できませんでした。通信の状態を確認して、もう一度お試しください。');
+              },
+            );
+          }}
+        >
+          削除
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="font-bold text-danger">
+          {error}
+        </p>
+      )}
     </li>
   );
 }

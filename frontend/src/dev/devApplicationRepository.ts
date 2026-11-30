@@ -1,3 +1,4 @@
+import { canHideParticipation } from '../features/applications/participationFilter';
 import { EVENT_LIMITS } from '../features/events/eventRules';
 import type {
   Applicant,
@@ -310,6 +311,8 @@ export function createDevApplicationRepository({
       const participations = latestApplications(
         db.applications.filter((application) => application.userId === user.id),
       )
+        // 本人が削除したものは、本人の一覧だけから隠す
+        .filter((application) => !application.hiddenByUserAt)
         .flatMap((application): MyParticipation[] => {
           const record = db.events.find((event) => event.id === application.eventId);
           return record
@@ -324,6 +327,28 @@ export function createDevApplicationRepository({
         })
         .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
       return Promise.resolve(participations);
+    },
+
+    hideParticipation: (applicationId) => {
+      const user = currentUser();
+      const application = db.applications.find(
+        (item) => item.id === applicationId && item.userId === user?.id && !item.hiddenByUserAt,
+      );
+      const record = application && db.events.find((event) => event.id === application.eventId);
+      if (!application || !record) {
+        return Promise.resolve({ status: 'rejected', reason: 'notFound' });
+      }
+      const current = now();
+      const item: MyParticipation = {
+        applicationId: application.id,
+        status: application.status,
+        event: summarize(record, current),
+      };
+      if (!canHideParticipation(item, current)) {
+        return Promise.resolve({ status: 'rejected', reason: 'notHideable' });
+      }
+      application.hiddenByUserAt = current;
+      return Promise.resolve({ status: 'done' });
     },
   };
 }
