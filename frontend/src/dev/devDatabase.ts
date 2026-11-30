@@ -67,7 +67,7 @@ export interface DevBlockRecord {
 
 export function createDevDatabase(now: Date): DevDatabase {
   const { conversations, messages } = createDevConversations(now);
-  const users = createDevUsers();
+  const users = createDevUsers(now);
   const events = createDevEvents(now);
   const applications = createDevApplications(now);
   return {

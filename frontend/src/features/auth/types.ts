@@ -28,8 +28,11 @@ export type SignInResult =
 export interface SignUpInput {
   email: string;
   password: string;
-  /** 「20歳以上です」と申告したか。登録は20歳以上に限る（docs/11の7-1） */
-  adultDeclared: boolean;
+  /**
+   * 生年月日（YYYY-MM-DD）。登録は20歳以上に限る（docs/11の7-1）。登録後は変えられない。
+   * 本人と運営者だけが扱い、ほかの利用者には計算した年代だけを示す（2026-11-30の決定）
+   */
+  birthdate: string;
   /** 同意した文書と版。3つを別々に送る（docs/11の7-2） */
   agreements: { document: AgreementDocument; version: string }[];
 }

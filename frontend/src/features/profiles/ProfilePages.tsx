@@ -193,13 +193,7 @@ function ProfileView({ profile, children, menu }: ProfileViewProps) {
           </div>
           <div>
             <dt className="text-muted">年代</dt>
-            <dd className="font-bold">
-              {profile.ageGroup ? (
-                ageGroupLabel(profile.ageGroup)
-              ) : (
-                <span className="font-normal text-muted">選んでいません。</span>
-              )}
-            </dd>
+            <dd className="font-bold">{ageGroupLabel(profile.ageGroup)}</dd>
           </div>
           <div>
             <dt className="text-muted">性別</dt>

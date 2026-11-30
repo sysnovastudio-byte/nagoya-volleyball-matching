@@ -3,7 +3,11 @@ import type { TargetLevel } from '../events/types';
 /** 経験レベル（docs/06の4-19）。値は対象レベルと同じ。 */
 export type ExperienceLevel = TargetLevel;
 
-/** 年代（docs/11の3-3、docs/06の4-13）。20代〜60代以上（登録は20歳以上）。任意の項目で、未選択は null。 */
+/**
+ * 年代（docs/11の3-3、docs/06の4-19）。20代〜60代以上（登録は20歳以上）。
+ * 選ぶ項目ではなく、窓口（本番はDBの関数）が生年月日と今日の日付から計算して返す（2026-11-30の決定）。
+ * 生年月日そのものは、画面に渡さない。
+ */
 export type AgeGroup = 'twenties' | 'thirties' | 'forties' | 'fifties' | 'sixtiesPlus';
 
 /** 性別（docs/11の3-3、docs/06の4-19）。任意の項目で、未選択は null。「回答しない」も選べる。 */
@@ -22,31 +26,30 @@ export type PublicProfile =
       nickname: string;
       experienceLevel: ExperienceLevel;
       bio: string | null;
-      ageGroup: AgeGroup | null;
+      ageGroup: AgeGroup;
       gender: Gender | null;
     }
   /** 退会した人。名前の代わりに「退会したユーザー」と表示する（docs/06の4-2） */
   | { userId: string; isWithdrawn: true };
 
-/** 自分のプロフィール。項目はすべてログイン済みに公開する。 */
+/** 自分のプロフィール。項目はすべてログイン済みに公開する。年代は計算したもので、変えられない。 */
 export interface MyProfile {
   userId: string;
   nickname: string;
   experienceLevel: ExperienceLevel;
   bio: string | null;
-  ageGroup: AgeGroup | null;
+  ageGroup: AgeGroup;
   gender: Gender | null;
 }
 
 /**
  * プロフィールの保存で送る内容（docs/06の6-5の save_profile）。
- * M-01 のうち年代と性別を加える。活動地域・画像は加えない。
+ * M-01 のうち性別を加える。年代は生年月日から計算するため送らない。活動地域・画像は加えない。
  */
 export interface ProfileInput {
   nickname: string;
   experienceLevel: ExperienceLevel;
   bio: string | null;
-  ageGroup: AgeGroup | null;
   gender: Gender | null;
 }
 

@@ -4,12 +4,25 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDevConversationRepository } from '../dev/devConversationRepository';
 import type { ConversationRepository } from '../features/conversations/types';
 import type { EventRepository } from '../features/events/types';
+import { tokyoToday } from '../features/profiles/ageGroup';
 import { chooseFromMenu, findToast, renderApp } from '../test/renderApp';
 
 const HOST = 'dev-user-b';
 const HOSTED_EVENT = 'dev-beginner-afternoon';
 
 /** 日本時間で、今日から数えた日を「YYYY-MM-DD」の形で返す。 */
+/** 新規登録の生年月日を選ぶ。既定は20歳以上になる日付 */
+async function selectBirthdate(
+  user: ReturnType<typeof userEvent.setup>,
+  year = '2000',
+  month = '6',
+  day = '15',
+) {
+  await user.selectOptions(screen.getByLabelText('生年月日の年'), year);
+  await user.selectOptions(screen.getByLabelText('生年月日の月'), month);
+  await user.selectOptions(screen.getByLabelText('生年月日の日'), day);
+}
+
 function jstDate(daysFromNow: number) {
   const date = new Date(Date.now() + 9 * 60 * 60 * 1000);
   date.setUTCDate(date.getUTCDate() + daysFromNow);
@@ -1281,7 +1294,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   async function fillSignUp(user: ReturnType<typeof userEvent.setup>) {
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');
     await user.type(screen.getByLabelText(/パスワード/), 'abcdefghij');
-    await user.click(screen.getByLabelText('20歳以上です'));
+    await selectBirthdate(user);
     await user.click(screen.getByLabelText('利用規約・プライバシーポリシーに同意する'));
     await user.click(
       screen.getByLabelText('通報されたメッセージを、運営者が確認することに同意する'),
@@ -1296,7 +1309,8 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
       screen.getByLabelText('通報されたメッセージを、運営者が確認することに同意する'),
     ];
     for (const box of boxes) expect(box).not.toBeChecked();
-    expect(screen.getByLabelText('20歳以上です')).not.toBeChecked();
+    expect(screen.getByLabelText('生年月日の年')).toHaveValue('');
+    expect(screen.queryByLabelText('20歳以上です')).not.toBeInTheDocument();
     expect(screen.queryByText(/保護者/)).not.toBeInTheDocument();
     expect(screen.getByText(/版：\s*2000-01-01/)).toBeInTheDocument();
   });
@@ -1310,19 +1324,64 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
     expect(screen.getByText('同意する')).toBeInTheDocument();
   });
 
-  it('「20歳以上です」を選ばないと登録しない', async () => {
+  it('生年月日は年・月・日のプルダウンで選ぶ。相手には年代だけが表示されると示す', async () => {
+    renderApp('/signup');
+
+    const group = await screen.findByRole('group', { name: /生年月日/ });
+    expect(group).toHaveTextContent('相手には20代・30代などの年代だけが表示されます');
+    const year = within(group).getByLabelText('生年月日の年');
+    const years = within(year)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    // 20歳になる年から100年分
+    expect(years[1]).toBe(String(tokyoToday(new Date()).year - 20));
+    expect(years).toHaveLength(101);
+    expect(within(group).getAllByRole('combobox')).toHaveLength(3);
+  });
+
+  it('年と月に合わせて日の選択肢を変え、なくなった日は選び直す', async () => {
+    const user = userEvent.setup();
+    renderApp('/signup');
+
+    const day = await screen.findByLabelText('生年月日の日');
+    await user.selectOptions(screen.getByLabelText('生年月日の年'), '2000');
+    await user.selectOptions(screen.getByLabelText('生年月日の月'), '2');
+    await user.selectOptions(day, '29');
+    expect(within(day).getAllByRole('option')).toHaveLength(30);
+    await user.selectOptions(screen.getByLabelText('生年月日の年'), '2001');
+    expect(day).toHaveValue('');
+    expect(within(day).getAllByRole('option')).toHaveLength(29);
+  });
+
+  it('生年月日を選ばないと登録しない', async () => {
     const user = userEvent.setup();
     renderApp('/signup');
     await fillSignUp(user);
 
-    const adult = screen.getByLabelText('20歳以上です');
-    await user.click(adult);
+    await user.selectOptions(screen.getByLabelText('生年月日の日'), '');
     await user.click(screen.getByRole('button', { name: '登録する' }));
 
-    expect(screen.getByText('20歳以上の方だけが登録できます。')).toBeInTheDocument();
-    expect(adult).toHaveFocus();
+    expect(screen.getByText('生年月日を選んでください。')).toBeInTheDocument();
+    expect(screen.getByLabelText('生年月日の年')).toHaveFocus();
     expect(screen.queryByRole('heading', { name: /メールを送りました/ })).not.toBeInTheDocument();
   });
+
+  // 12月31日だけは、20歳になる年の12月31日生まれが20歳になるため試さない
+  it.skipIf(tokyoToday(new Date()).month === 12 && tokyoToday(new Date()).day === 31)(
+    '20歳未満は登録しない',
+    async () => {
+      const user = userEvent.setup();
+      const { db } = renderApp('/signup');
+      await fillSignUp(user);
+      const users = db.users.length;
+
+      await selectBirthdate(user, String(tokyoToday(new Date()).year - 20), '12', '31');
+      await user.click(screen.getByRole('button', { name: '登録する' }));
+
+      expect(screen.getByText('20歳以上の方だけが登録できます。')).toBeInTheDocument();
+      expect(db.users).toHaveLength(users);
+    },
+  );
 
   it('同意しないと登録しない', async () => {
     const user = userEvent.setup();
@@ -1406,7 +1465,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
     renderApp('/signup');
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');
     await user.type(screen.getByLabelText(/パスワード/), 'abcdefghij');
-    await user.click(screen.getByLabelText('20歳以上です'));
+    await selectBirthdate(user);
     await user.click(screen.getByLabelText('利用規約・プライバシーポリシーに同意する'));
     await user.click(
       screen.getByLabelText('通報されたメッセージを、運営者が確認することに同意する'),
@@ -1512,11 +1571,17 @@ describe('指摘の不具合', () => {
     const user = userEvent.setup();
     const { db, session } = renderApp('/signup');
     // 先に別の利用者が登録・認証を済ませている
-    db.users.push({ id: 'dev-registered-1', role: 'user', status: 'active', profile: null });
+    db.users.push({
+      id: 'dev-registered-1',
+      role: 'user',
+      status: 'active',
+      birthdate: '2000-06-15',
+      profile: null,
+    });
 
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');
     await user.type(screen.getByLabelText(/パスワード/), 'abcdefghij');
-    await user.click(screen.getByLabelText('20歳以上です'));
+    await selectBirthdate(user);
     await user.click(screen.getByLabelText('利用規約・プライバシーポリシーに同意する'));
     await user.click(
       screen.getByLabelText('通報されたメッセージを、運営者が確認することに同意する'),
@@ -1621,28 +1686,22 @@ describe('年代・性別（ログインした人全員に公開）', () => {
     expect(db.users.find((u) => u.id === 'dev-member-13')?.profile?.gender).toBe('noAnswer');
   });
 
-  it('年代を選んで保存できる。選ばないこともできる', async () => {
-    const user = userEvent.setup();
-    const { db } = renderApp('/profile/edit', { userId: 'dev-user-a' });
+  it('年代は選べず、生年月日から計算した年代を示す', async () => {
+    renderApp('/profile/edit', { userId: 'dev-user-b' });
 
-    const select = await screen.findByLabelText(/年代/);
-    expect(select).toHaveValue('twenties');
-    await user.selectOptions(select, '40代');
-    await user.click(screen.getByRole('button', { name: '保存する' }));
-
-    expect(await screen.findByText('40代')).toBeInTheDocument();
-    expect(db.users.find((u) => u.id === 'dev-user-a')?.profile?.ageGroup).toBe('forties');
+    expect(await screen.findByText('30代')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /年代/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/生年月日は変更できません/)).toBeInTheDocument();
   });
 
-  it('年代は「選ばない」と20代〜60代以上から選ぶ', async () => {
-    renderApp('/profile/edit', { userId: 'dev-user-a' });
+  it('生年月日は、本人の画面にもほかの人の画面にも出さない', async () => {
+    const { db } = renderApp('/users/dev-user-a', { userId: HOST });
 
-    const select = await screen.findByLabelText(/年代/);
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['選ばない', '20代', '30代', '40代', '50代', '60代以上']);
+    expect(await screen.findByText('20代')).toBeInTheDocument();
+    const birthdate = db.users.find((u) => u.id === 'dev-user-a')?.birthdate ?? '';
+    const [year = '', month = '', day = ''] = birthdate.split('-');
+    expect(document.body).not.toHaveTextContent(birthdate);
+    expect(document.body).not.toHaveTextContent(`${year}年${Number(month)}月${Number(day)}日`);
   });
 });
 

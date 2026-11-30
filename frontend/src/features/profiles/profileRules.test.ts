@@ -12,7 +12,6 @@ const VALID = {
   nickname: 'ななみ',
   experienceLevel: 'beginner' as const,
   bio: '',
-  ageGroup: null,
   gender: null,
 };
 
@@ -24,7 +23,6 @@ describe('プロフィールの入力', () => {
         nickname: 'ななみ',
         experienceLevel: 'beginner',
         bio: null,
-        ageGroup: null,
         gender: null,
       },
     });
@@ -40,13 +38,9 @@ describe('プロフィールの入力', () => {
     expect(GENDERS.map(genderLabel)).toEqual(['男性', '女性', 'その他', '回答しない']);
   });
 
-  it('年代は任意。20代〜60代以上から選べる', () => {
-    for (const ageGroup of AGE_GROUPS) {
-      expect(validateProfileForm({ ...VALID, ageGroup })).toMatchObject({
-        ok: true,
-        input: { ageGroup },
-      });
-    }
+  it('年代は選ばず、送らない。表示は20代〜60代以上', () => {
+    const result = validateProfileForm(VALID);
+    expect(result.ok && result.input).not.toHaveProperty('ageGroup');
     expect(AGE_GROUPS.map(ageGroupLabel)).toEqual(['20代', '30代', '40代', '50代', '60代以上']);
   });
 

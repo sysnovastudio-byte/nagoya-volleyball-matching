@@ -58,11 +58,23 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
           </ol>
         </nav>
         <div className="flex flex-col gap-3">
-          {doc.plannedHeadings.map((heading, index) => (
-            <h3 key={heading} id={headingId(index)} className="scroll-mt-4 text-lg font-bold">
-              {index + 1}. {heading}
-            </h3>
-          ))}
+          {doc.plannedHeadings.map((heading, index) => {
+            const items = doc.plannedItems?.[heading];
+            return (
+              <div key={heading} className="flex flex-col gap-1">
+                <h3 id={headingId(index)} className="scroll-mt-4 text-lg font-bold">
+                  {index + 1}. {heading}
+                </h3>
+                {items && (
+                  <ul aria-label={`${heading}（予定）`} className="list-disc pl-6">
+                    {items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 

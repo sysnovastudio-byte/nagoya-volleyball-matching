@@ -9,7 +9,6 @@ import { NEXT_PARAM, safeNextPath } from '../auth/loginRedirect';
 import { useViewer } from '../auth/sessionContext';
 import { levelLabel } from '../events/format';
 import {
-  AGE_GROUPS,
   ageGroupLabel,
   EMPTY_PROFILE_FORM,
   EXPERIENCE_LEVELS,
@@ -22,14 +21,14 @@ import {
   type ProfileFormValues,
 } from './profileRules';
 import { useProfileRepository } from './repositoryContext';
-import type { AgeGroup, MyProfile } from './types';
+import type { MyProfile } from './types';
 
 /** 保存した後に、プロフィールの画面へ渡す印。 */
 export interface ProfileLocationState {
   profileSaved?: boolean;
 }
 
-const FIELD_ORDER: ProfileField[] = ['nickname', 'experienceLevel', 'ageGroup', 'gender', 'bio'];
+const FIELD_ORDER: ProfileField[] = ['nickname', 'experienceLevel', 'gender', 'bio'];
 
 function fieldId(field: ProfileField) {
   return `profile-${field}`;
@@ -38,6 +37,7 @@ function fieldId(field: ProfileField) {
 /**
  * SCR-014 プロフィール登録・編集（PROF-01）。ニックネーム・経験レベル・年代・性別・自己紹介。
  * M-01 のうち年代と性別を加える（性別は2026-11-27の決定）。画像・活動地域は作らない。
+ * 年代は選ばない。登録した生年月日から計算したものを示すだけ（2026-11-30の決定）。
  * 保存した後は、戻り先（next）があればそこへ、なければ登録はホーム、編集はプロフィールへ戻る（追加-10）。
  */
 export function ProfileEditPage() {
@@ -108,7 +108,6 @@ function toFormValues(profile: MyProfile | null): ProfileFormValues {
     nickname: profile.nickname,
     experienceLevel: profile.experienceLevel,
     bio: profile.bio ?? '',
-    ageGroup: profile.ageGroup,
     gender: profile.gender,
   };
 }
@@ -257,28 +256,18 @@ function ProfileForm({ initial, isFirstTime, laterPath, onSaved }: ProfileFormPr
           )}
         </fieldset>
 
-        <FormField id={fieldId('ageGroup')} label="年代" error={errors.ageGroup}>
-          {(control) => (
-            <select
-              {...control}
-              value={values.ageGroup ?? ''}
-              onChange={(event) => {
-                update({
-                  ...values,
-                  ageGroup: event.target.value === '' ? null : (event.target.value as AgeGroup),
-                });
-              }}
-              className={INPUT_CLASS}
-            >
-              <option value="">選ばない</option>
-              {AGE_GROUPS.map((group) => (
-                <option key={group} value={group}>
-                  {ageGroupLabel(group)}
-                </option>
-              ))}
-            </select>
-          )}
-        </FormField>
+        {/* 年代は生年月日から計算する。生年月日は登録後に変えられず、誤りは問い合わせで直す（docs/11の7-1） */}
+        <div className="flex flex-col gap-1">
+          <p className="font-bold">年代</p>
+          {initial && <p className="font-bold">{ageGroupLabel(initial.ageGroup)}</p>}
+          <p className="text-muted">
+            登録した生年月日から計算し、誕生日を迎えると自動で変わります。相手には年代だけが表示されます。生年月日は変更できません。誤りがある場合は、
+            <Link to="/terms" className="font-bold text-main-strong underline">
+              利用規約
+            </Link>
+            に示す問い合わせ先へご連絡ください。
+          </p>
+        </div>
 
         <fieldset
           aria-describedby={errors.gender ? 'profile-gender-error' : undefined}

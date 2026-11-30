@@ -13,7 +13,7 @@ export const EXPERIENCE_LEVELS: readonly ExperienceLevel[] = [
   'experienced',
 ];
 
-/** 年代の選択肢（docs/11の3-3）。登録は20歳以上のため、20代から。 */
+/** 年代（docs/11の3-3）。登録は20歳以上のため、20代から。生年月日から計算する（ageGroup.ts） */
 export const AGE_GROUPS: readonly AgeGroup[] = [
   'twenties',
   'thirties',
@@ -78,7 +78,6 @@ export interface ProfileFormValues {
   nickname: string;
   experienceLevel: ExperienceLevel | null;
   bio: string;
-  ageGroup: AgeGroup | null;
   gender: Gender | null;
 }
 
@@ -89,7 +88,6 @@ export const EMPTY_PROFILE_FORM: ProfileFormValues = {
   nickname: '',
   experienceLevel: null,
   bio: '',
-  ageGroup: null,
   gender: null,
 };
 
@@ -99,7 +97,7 @@ export type ProfileFormResult =
 /**
  * ニックネームは前後の空白を除いて1〜20文字。空白だけは認めない（docs/06の4-2）。
  * 運営・管理者などと紛らわしい語は使えない（DB-21）。
- * 年代と性別は任意。選ぶ場合は選択肢の中から。
+ * 性別は任意。選ぶ場合は選択肢の中から。年代は選ばない（生年月日から計算する）。
  */
 export function validateProfileForm(values: ProfileFormValues): ProfileFormResult {
   const errors: ProfileFieldErrors = {};
@@ -117,9 +115,6 @@ export function validateProfileForm(values: ProfileFormValues): ProfileFormResul
     errors.bio = `自己紹介は${PROFILE_LIMITS.bioMax}文字以内にしてください。`;
   }
 
-  if (values.ageGroup !== null && !AGE_GROUPS.includes(values.ageGroup)) {
-    errors.ageGroup = '年代を選び直してください。';
-  }
   if (values.gender !== null && !GENDERS.includes(values.gender)) {
     errors.gender = '性別を選び直してください。';
   }
@@ -132,7 +127,6 @@ export function validateProfileForm(values: ProfileFormValues): ProfileFormResul
       nickname,
       experienceLevel: values.experienceLevel,
       bio: bio === '' ? null : bio,
-      ageGroup: values.ageGroup,
       gender: values.gender,
     },
   };

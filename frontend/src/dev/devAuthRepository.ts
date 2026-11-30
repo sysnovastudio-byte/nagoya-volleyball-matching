@@ -1,5 +1,6 @@
 import { AGREEMENT_VERSION } from '../features/auth/agreements';
 import { checkSignUpForm, emailError, newPasswordError } from '../features/auth/authRules';
+import { parseBirthdate } from '../features/profiles/ageGroup';
 import type { AgreementDocument, AuthRepository, Viewer } from '../features/auth/types';
 import { findDevUser, type DevDatabase } from './devDatabase';
 import type { DevSession } from './devSession';
@@ -64,16 +65,22 @@ export function createDevAuthRepository({
     signUp: (input) => {
       const has = (document: AgreementDocument) =>
         input.agreements.some((item) => item.document === document);
-      // 画面と同じ検証。本番では Supabase Auth と登録の関数が確かめる
-      const errors = checkSignUpForm({
-        email: input.email,
-        password: input.password,
-        adultDeclared: input.adultDeclared,
-        agreements: {
-          termsAndPrivacy: has('terms') && has('privacy'),
-          messageReview: has('message_review'),
+      // 画面と同じ検証。本番では Supabase Auth と登録のトリガーが確かめる（20歳未満は断る）
+      const birth = parseBirthdate(input.birthdate);
+      const errors = checkSignUpForm(
+        {
+          email: input.email,
+          password: input.password,
+          birthYear: birth ? String(birth.year) : '',
+          birthMonth: birth ? String(birth.month) : '',
+          birthDay: birth ? String(birth.day) : '',
+          agreements: {
+            termsAndPrivacy: has('terms') && has('privacy'),
+            messageReview: has('message_review'),
+          },
         },
-      });
+        now(),
+      );
       if (Object.keys(errors).length > 0) {
         return Promise.resolve({ status: 'rejected', reason: 'invalid' });
       }
@@ -81,7 +88,7 @@ export function createDevAuthRepository({
         return Promise.resolve({ status: 'rejected', reason: 'outdatedAgreement' });
       }
 
-      // メールアドレスとパスワードは保存しない。同意だけを、ダミーの利用者に記録する
+      // メールアドレスとパスワードは保存しない。生年月日と同意だけを、ダミーの利用者に記録する
       // IDは登録した人数から決める。認証待ちの人数から決めると、認証の後に同じIDが付いてしまう
       const registered = db.users.filter((user) => user.id.startsWith('dev-registered-')).length;
       const id = `dev-registered-${registered + 1}`;
@@ -89,6 +96,7 @@ export function createDevAuthRepository({
         id,
         role: 'user',
         status: 'active',
+        birthdate: input.birthdate,
         profile: null,
       });
       // 文書ごとに、版と日時（ダミー）を別々に記録する（docs/06の4-17）

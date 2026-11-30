@@ -11,6 +11,8 @@ export interface LegalDocument {
   effectiveDate: string | null;
   /** 予定している内容（未確認）の見出し。本文はまだ書かない */
   plannedHeadings: readonly string[];
+  /** 見出しの下に示す、予定している項目（未確認）。見出しの文言で引く */
+  plannedItems?: Readonly<Record<string, readonly string[]>>;
   /** 合わせて読む文書 */
   related: { path: string; title: string };
 }
@@ -59,5 +61,20 @@ export const PRIVACY_POLICY: LegalDocument = {
     '運営者の表示',
     'Cookieなど',
   ],
+  // docs/11の7-3。生年月日を加えた（2026-11-30の決定）
+  plannedItems: {
+    取得する情報: [
+      'メールアドレス',
+      '生年月日（ほかの利用者には、計算した年代だけを表示します）',
+      'プロフィール（性別を含む）',
+      '募集と住所',
+      '応募・参加',
+      'メッセージ',
+      '通報',
+      'ブロック',
+      '同意・操作の記録',
+      '通信の記録（委託先による）',
+    ],
+  },
   related: { path: '/terms', title: '利用規約' },
 };

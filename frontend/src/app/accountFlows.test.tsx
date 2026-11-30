@@ -371,6 +371,14 @@ describe('利用規約（SCR-023）・プライバシーポリシー（SCR-024�
     },
   );
 
+  it('プライバシーポリシーの「取得する情報」に、生年月日を示す', async () => {
+    renderApp('/privacy');
+
+    const list = await screen.findByRole('list', { name: '取得する情報（予定）' });
+    expect(list).toHaveTextContent('生年月日（ほかの利用者には、計算した年代だけを表示します）');
+    expect(list).not.toHaveTextContent('20歳以上であることの申告');
+  });
+
   it('利用規約とプライバシーポリシーは、互いに移れる', async () => {
     const user = userEvent.setup();
     renderApp('/terms');
