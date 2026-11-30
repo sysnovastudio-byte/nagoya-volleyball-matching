@@ -228,6 +228,11 @@ export function createDevEventRepository({
       notifyEventCancelled(db, record, current);
       return Promise.resolve({ status: 'cancelled' });
     },
+    // 募集一覧から削除した募集・非表示の募集も数える
+    hasHostedEvents: () => {
+      const user = currentUser();
+      return Promise.resolve(!!user && db.events.some((record) => record.hostId === user.id));
+    },
     // 終わった募集（終了・中止）と、管理者が非表示にした募集だけ
     hideMyEvent: (eventId) => {
       const user = currentUser();

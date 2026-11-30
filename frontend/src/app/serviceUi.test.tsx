@@ -95,6 +95,14 @@ describe('ホームの「募集を作る」', () => {
     });
   });
 
+  it('募集をすべて一覧から削除しても、大きなボタンのままにする', async () => {
+    // 募集一覧（getMyEvents）が空でも、募集したことがあれば大きなボタン（2026-11-30 ユーザーの決定）
+    renderApp('/', { userId: 'dev-user-b', events: { getMyEvents: () => Promise.resolve([]) } });
+    await waitFor(() => {
+      expect(screen.getAllByRole('link', { name: '募集を作る' })).toHaveLength(2);
+    });
+  });
+
   it('未ログインには出さない', async () => {
     renderApp('/');
     await screen.findByRole('heading', { name: '募集一覧' });

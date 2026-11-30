@@ -32,16 +32,16 @@ type Tab = 'pending' | 'approved' | 'other';
 const TAB_LABELS: Record<Tab, string> = {
   pending: '承認待ち',
   approved: '承認済み',
-  other: 'そのほか',
+  other: 'その他',
 };
 
 const EMPTY_MESSAGES: Record<Tab, string> = {
   pending: '承認待ちの応募はありません。',
   approved: '承認済みの人はいません。',
-  other: 'そのほかの応募はありません。',
+  other: 'その他の応募はありません。',
 };
 
-/** 却下・キャンセル・承認取り消し・取り下げは「そのほか」に示す（docs/10の11-3）。 */
+/** 却下・キャンセル・承認取り消し・取り下げは「その他」に示す（docs/10の11-3。表記は応募一覧にそろえる。2026-11-30 ユーザーの決定）。 */
 function tabOf(applicant: Applicant): Tab {
   return applicant.status === 'pending' || applicant.status === 'approved'
     ? applicant.status

@@ -677,7 +677,7 @@ describe('募集詳細（応募者）', () => {
 });
 
 describe('応募者一覧', () => {
-  it('承認の取り消しは、理由を選び確認してから行い、「そのほか」に移る', async () => {
+  it('承認の取り消しは、理由を選び確認してから行い、「その他」に移る', async () => {
     const user = userEvent.setup();
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
@@ -694,7 +694,7 @@ describe('応募者一覧', () => {
 
     expect(await findToast()).toHaveTextContent('ひなたさんの承認を取り消しました。');
     expect(summary).toHaveTextContent('承認済み 8人');
-    await user.click(screen.getByRole('button', { name: /そのほか/ }));
+    await user.click(screen.getByRole('button', { name: /その他/ }));
     expect(screen.getByRole('link', { name: 'ひなた' }).closest('li')).toHaveTextContent(
       '承認取り消し',
     );
@@ -1996,7 +1996,7 @@ describe('主催者からの会話の開始（SCR-008）', () => {
     await screen.findByRole('region', { name: '定員と承認済みの数' });
     await user.click(screen.getByRole('button', { name: /承認済み/ }));
     expect(screen.getByRole('button', { name: 'ひなたさんと会話を始める' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /そのほか/ }));
+    await user.click(screen.getByRole('button', { name: /その他/ }));
     expect(screen.queryByRole('button', { name: /と会話を始める$/ })).not.toBeInTheDocument();
   });
 

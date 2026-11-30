@@ -575,3 +575,19 @@ describe('募集一覧からの削除（hideMyEvent）', () => {
     );
   });
 });
+
+describe('募集したことがあるか（hasHostedEvents）', () => {
+  it('募集一覧から削除した募集・非表示の募集も数える', async () => {
+    const { db, repository } = setup({ userId: 'dev-user-b' });
+    for (const record of db.events) {
+      if (record.hostId === 'dev-user-b') record.hiddenByHostAt = NOW;
+    }
+    expect(await repository.getMyEvents()).toEqual([]);
+    expect(await repository.hasHostedEvents()).toBe(true);
+  });
+
+  it('募集したことがない人・未ログインは false', async () => {
+    expect(await setup({ userId: 'dev-user-a' }).repository.hasHostedEvents()).toBe(false);
+    expect(await setup().repository.hasHostedEvents()).toBe(false);
+  });
+});
