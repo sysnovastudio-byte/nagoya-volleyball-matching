@@ -27,13 +27,9 @@ export function PublicHeader({ mode }: PublicHeaderProps) {
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex min-h-15 max-w-288 items-center gap-2 px-4 py-2">
-        <Link
-          to="/"
-          className="flex min-h-11 grow items-center gap-2 font-bold text-main-strong hover:underline"
-        >
-          {/* ロゴ（背景を透明にしたもの）。名前の読み上げは画像の代替テキストで1回だけにする */}
-          <img src="/logo.png" alt={SERVICE_NAME} width={33} height={32} className="h-8 w-auto" />
-          <span aria-hidden="true">{SERVICE_NAME}</span>
+        <Link to="/" className="flex min-h-11 grow items-center">
+          {/* 横長のロゴ（サービス名の文字を含む。背景は透明）。文字は出さず、名前は代替テキストで読み上げる */}
+          <img src="/logo.png" alt={SERVICE_NAME} width={112} height={40} className="h-10 w-auto" />
         </Link>
         {mode === 'guest' && (
           <nav aria-label="アカウント" className="flex shrink-0 items-center gap-1">

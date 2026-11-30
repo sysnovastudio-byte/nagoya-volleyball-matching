@@ -14,12 +14,14 @@ describe('サービス名とフッター（2026-11-30 ユーザーの決定）',
     });
   });
 
-  it('上部の帯のサービス名の左にロゴを置く。読み上げは「バレいこ」の1回だけ', async () => {
+  it('上部の帯には横長のロゴの画像だけを置く。読み上げは「バレいこ」の1回だけ', async () => {
     renderApp('/');
     const link = await screen.findByRole('link', { name: SERVICE_NAME });
     const logo = within(link).getByRole('img', { name: SERVICE_NAME });
     expect(logo).toHaveAttribute('src', '/logo.png');
-    expect(link.firstElementChild).toBe(logo);
+    // 文字のサービス名は出さない（ロゴの画像に含まれる）
+    expect(link.children).toHaveLength(1);
+    expect(link).toHaveTextContent(/^$/);
   });
 
   it('フッターに規約等へのリンクと著作権の表示を置く', async () => {
