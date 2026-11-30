@@ -451,7 +451,7 @@ describe('募集作成', () => {
   it('公開する項目と、承認された人だけの項目を分けて示す', async () => {
     renderApp('/events/new', { userId: 'dev-user-a' });
 
-    const publicSection = await screen.findByRole('region', { name: '全員に公開する項目' });
+    const publicSection = await screen.findByRole('region', { name: '募集の内容' });
     const privateSection = screen.getByRole('region', { name: '承認された人だけに見せる項目' });
     expect(within(publicSection).queryByLabelText(/開催場所住所/)).not.toBeInTheDocument();
     expect(within(privateSection).getByLabelText(/開催場所住所/)).toBeInTheDocument();
