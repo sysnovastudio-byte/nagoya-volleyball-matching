@@ -160,7 +160,11 @@ export interface EventDetail extends PublicEvent {
   hostSummary: { approvedCount: number; pendingCount: number } | null;
 }
 
-/** 主催した募集（docs/06の6-5の get_my_events）。非表示の募集は開催日時だけ（docs/11の4-4）。 */
+/**
+ * 主催した募集（docs/06の6-5の get_my_events）。非表示の募集は開催日時だけ（docs/11の4-4）。
+ * 非表示の募集にもIDを返す。主催者が自分の一覧から削除するときに使う（2026-11-30 ユーザーの決定）。
+ * 自分が作った募集のIDのため、主催者に知られて困る情報ではない。画面はIDで詳細へ移らない。
+ */
 export type MyEvent =
   | {
       hidden: false;
@@ -173,7 +177,7 @@ export type MyEvent =
       approvedCount: number;
       pendingCount: number;
     }
-  | { hidden: true; startsAt: string; endsAt: string };
+  | { hidden: true; id: string; startsAt: string; endsAt: string };
 
 /** 承認された人と主催者だけに見せる情報（docs/06の4-4）。 */
 export interface EventLocation {
@@ -241,6 +245,12 @@ export type CancelEventRejection =
 export type CancelEventResult =
   { status: 'cancelled' } | { status: 'rejected'; reason: CancelEventRejection };
 
+/** 「募集一覧」からの削除を断る理由。notFound：ない・主催者でない・削除済み。notHideable：終わっておらず、非表示でもない */
+export type HideMyEventRejection = 'notFound' | 'notHideable';
+
+export type HideMyEventResult =
+  { status: 'done' } | { status: 'rejected'; reason: HideMyEventRejection };
+
 /** 作成を断る理由。画面は理由に応じて案内する。 */
 export type CreateEventRejection = 'notLoggedIn' | 'profileRequired' | 'rateLimited' | 'invalid';
 
@@ -272,4 +282,9 @@ export interface EventRepository {
    * 承認待ち・承認済みの人へ通知する。応募の状態は変えない（docs/06の5-12）
    */
   cancelEvent(eventId: string): Promise<CancelEventResult>;
+  /**
+   * 終わった募集（終了・中止）と非表示になった募集を、主催者の「募集一覧」から削除する（2026-11-30 ユーザーの決定）。
+   * 行は消さず、主催者の一覧から隠す。応募した人の記録・募集詳細は変わらない。本番は docs/13の PR 3
+   */
+  hideMyEvent(eventId: string): Promise<HideMyEventResult>;
 }

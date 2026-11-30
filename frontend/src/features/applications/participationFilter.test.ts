@@ -48,15 +48,15 @@ describe('募集と応募の絞り込み（参加する側）', () => {
   });
 
   it.each(['ended', 'cancelled'] as const)(
-    '募集が %s なら、応募の状態によらず「終わったもの」に入る',
+    '募集が %s なら、応募の状態によらず「その他」に入る',
     (state) => {
-      expect(participationGroup(item('approved', state), NOW)).toBe('past');
-      expect(participationGroup(item('pending', state), NOW)).toBe('past');
+      expect(participationGroup(item('approved', state), NOW)).toBe('other');
+      expect(participationGroup(item('pending', state), NOW)).toBe('other');
     },
   );
 
-  it('非表示の募集は、終了日時の前なら「そのほか」、後なら「終わったもの」に入る', () => {
+  it('非表示の募集は、終了日時の前も後も「その他」に入る', () => {
     expect(participationGroup(hidden('2026-12-02T00:00:00Z'), NOW)).toBe('other');
-    expect(participationGroup(hidden('2026-11-30T00:00:00Z'), NOW)).toBe('past');
+    expect(participationGroup(hidden('2026-11-30T00:00:00Z'), NOW)).toBe('other');
   });
 });

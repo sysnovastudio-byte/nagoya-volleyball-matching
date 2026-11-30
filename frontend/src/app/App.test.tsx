@@ -56,6 +56,7 @@ function createRepository(overrides: Partial<EventRepository> = {}): EventReposi
     createEvent: () => Promise.reject(new Error('使わない')),
     getMyEvents: () => Promise.resolve([]),
     cancelEvent: () => Promise.reject(new Error('使わない')),
+    hideMyEvent: () => Promise.reject(new Error('使わない')),
     ...overrides,
   };
 }

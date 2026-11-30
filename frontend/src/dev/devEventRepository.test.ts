@@ -441,7 +441,8 @@ describe('主催した募集', () => {
       'hidden',
     ]);
     const hidden = events.find((event) => event.hidden);
-    expect(Object.keys(hidden ?? {}).sort()).toEqual(['endsAt', 'hidden', 'startsAt']);
+    // 名前・人数などは返さない。IDは主催者が一覧から削除するために返す（2026-11-30 ユーザーの決定）
+    expect(Object.keys(hidden ?? {}).sort()).toEqual(['endsAt', 'hidden', 'id', 'startsAt']);
   });
 
   it('承認済みと承認待ちの人数を返す', async () => {
@@ -534,5 +535,43 @@ describe('募集の中止（CND-03）', () => {
       status: 'rejected',
       reason: 'notFound',
     });
+  });
+});
+
+describe('募集一覧からの削除（hideMyEvent）', () => {
+  it('終わった自分の募集だけを、主催者の一覧から隠す', async () => {
+    const { db, repository } = setup({ userId: 'dev-user-b' });
+
+    expect(await repository.hideMyEvent('dev-b-ended')).toEqual({ status: 'done' });
+    const mine = await repository.getMyEvents();
+    expect(mine.some((event) => !event.hidden && event.id === 'dev-b-ended')).toBe(false);
+    // 行は残る（応募した人の記録・募集詳細は変わらない）
+    expect(db.events.some((event) => event.id === 'dev-b-ended')).toBe(true);
+    expect(await repository.hideMyEvent('dev-b-ended')).toEqual({
+      status: 'rejected',
+      reason: 'notFound',
+    });
+  });
+
+  it('開催前の募集・ほかの人の募集は削除できない', async () => {
+    const { repository } = setup({ userId: 'dev-user-b' });
+
+    expect(await repository.hideMyEvent('dev-b-full')).toEqual({
+      status: 'rejected',
+      reason: 'notHideable',
+    });
+    expect(await repository.hideMyEvent('dev-ended')).toEqual({
+      status: 'rejected',
+      reason: 'notFound',
+    });
+  });
+
+  it('非表示になった自分の募集は、削除できる', async () => {
+    const { repository } = setup({ userId: 'dev-user-b' });
+
+    expect(await repository.hideMyEvent('dev-b-hidden')).toEqual({ status: 'done' });
+    expect((await repository.getMyEvents()).some((event) => event.id === 'dev-b-hidden')).toBe(
+      false,
+    );
   });
 });

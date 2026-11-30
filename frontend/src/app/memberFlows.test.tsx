@@ -917,6 +917,13 @@ describe('募集と応募', () => {
     const section = await screen.findByRole('region', { name: '応募一覧' });
     await within(section).findByRole('link', { name: '平日夜にしっかり動く会' });
     const filters = within(section).getByRole('group', { name: '応募の状態で絞り込む' });
+    // 4つだけ。横1列に並べる（折り返さない）
+    expect(
+      within(filters)
+        .getAllByRole('button')
+        .map((button) => button.firstElementChild?.textContent),
+    ).toEqual(['すべて', '承認待ち', '承認済み', 'その他']);
+    expect(filters.className).not.toContain('flex-wrap');
     expect(within(filters).getByRole('button', { name: /すべて/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -944,15 +951,11 @@ describe('募集と応募', () => {
       within(section).queryByRole('link', { name: '終了した会（見られない）' }),
     ).not.toBeInTheDocument();
 
-    await user.click(within(filters).getByRole('button', { name: /終わったもの/ }));
+    // 終わった募集の応募も「その他」に入る
+    await user.click(within(filters).getByRole('button', { name: /その他/ }));
     expect(
       within(section).getByRole('link', { name: '終了した会（見られない）' }),
     ).toBeInTheDocument();
-    expect(
-      within(section).queryByRole('heading', { name: 'これからの募集' }),
-    ).not.toBeInTheDocument();
-
-    await user.click(within(filters).getByRole('button', { name: /そのほか/ }));
     expect(within(section).getByRole('link', { name: 'スパイク練習会' })).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: '日曜朝のゆるバレー' })).toBeInTheDocument();
   });
@@ -1014,6 +1017,65 @@ describe('募集と応募', () => {
     );
     expect(within(section).getByText('非表示になった募集')).toBeInTheDocument();
     expect(within(section).queryByText('非表示になった会（主催）')).not.toBeInTheDocument();
+  });
+});
+
+describe('募集一覧からの削除（終わった募集）', () => {
+  it('終わった募集だけに「一覧から削除する」を出し、確認の後に一覧から消す', async () => {
+    const user = userEvent.setup();
+    const { db } = renderApp('/activity', { userId: HOST });
+
+    const section = await screen.findByRole('region', { name: '募集一覧' });
+    const upcoming = (
+      await within(section).findByRole('link', { name: '木曜夜のミニゲーム会' })
+    ).closest('li');
+    if (!upcoming) throw new Error('募集がありません。');
+    expect(
+      within(upcoming).queryByRole('button', { name: '一覧から削除する' }),
+    ).not.toBeInTheDocument();
+
+    const ended = within(section)
+      .getByRole('link', { name: '10日前の練習会（終了）' })
+      .closest('li');
+    if (!ended) throw new Error('終わった募集がありません。');
+    await user.click(within(ended).getByRole('button', { name: '一覧から削除する' }));
+    const confirm = within(ended).getByRole('group', { name: '募集一覧からの削除の確認' });
+    expect(confirm).toHaveTextContent('応募した人の記録は変わりません');
+    await user.click(within(confirm).getByRole('button', { name: '一覧から削除する' }));
+
+    expect(await findToast()).toHaveTextContent('募集一覧から削除しました。');
+    await waitFor(() => {
+      expect(
+        within(section).queryByRole('link', { name: '10日前の練習会（終了）' }),
+      ).not.toBeInTheDocument();
+    });
+    // 行は消さず、主催者の一覧から隠すだけ
+    expect(db.events.find((event) => event.id === 'dev-b-ended')?.hiddenByHostAt).toBeInstanceOf(
+      Date,
+    );
+  });
+});
+
+describe('募集一覧からの削除（非表示になった募集）', () => {
+  it('非表示になった募集にも「一覧から削除する」を出し、削除できる', async () => {
+    const user = userEvent.setup();
+    renderApp('/activity', { userId: HOST });
+
+    const section = await screen.findByRole('region', { name: '募集一覧' });
+    const hidden = (await within(section).findByText('非表示になった募集')).closest('li');
+    if (!hidden) throw new Error('非表示になった募集がありません。');
+    await user.click(within(hidden).getByRole('button', { name: '一覧から削除する' }));
+    await user.click(
+      within(within(hidden).getByRole('group', { name: '募集一覧からの削除の確認' })).getByRole(
+        'button',
+        { name: '一覧から削除する' },
+      ),
+    );
+
+    expect(await findToast()).toHaveTextContent('募集一覧から削除しました。');
+    await waitFor(() => {
+      expect(within(section).queryByText('非表示になった募集')).not.toBeInTheDocument();
+    });
   });
 });
 

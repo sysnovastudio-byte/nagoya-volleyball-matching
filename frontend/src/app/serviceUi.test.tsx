@@ -52,7 +52,7 @@ describe('サービス名とフッター（2026-11-30 ユーザーの決定）',
     expect(footer.className).not.toMatch(/(^|\s)hidden(\s|$)/);
   });
 
-  it('設定に、規約等へのリンクと著作権の表示を置く', async () => {
+  it('設定に、規約等へのリンクを置き、著作権の表示は置かない', async () => {
     renderApp('/settings', { userId: 'dev-user-a' });
     const section = (await screen.findByRole('heading', { name: '規約等' })).closest('section');
     if (!section) throw new Error('規約等の区切りがない');
@@ -64,7 +64,16 @@ describe('サービス名とフッター（2026-11-30 ユーザーの決定）',
       'href',
       '/privacy',
     );
-    expect(within(section).getByText('© 2026 バレいこ')).toBeInTheDocument();
+    expect(within(section).queryByText(/©/)).not.toBeInTheDocument();
+  });
+
+  it('設定のログアウトは、見出しの右（画面の右上）に置く', async () => {
+    renderApp('/settings', { userId: 'dev-user-a' });
+    const heading = await screen.findByRole('heading', { level: 1, name: '設定' });
+    const logout = screen.getByRole('button', { name: 'ログアウト' });
+    expect(heading.parentElement).toBe(logout.parentElement);
+    expect(heading.nextElementSibling).toBe(logout);
+    expect(logout.closest('section')).toBeNull();
   });
 });
 
@@ -176,5 +185,29 @@ describe('会話の入力欄と送信ボタン（2026-11-30 ユーザーの決�
     expect(send.className).toContain('min-h-11');
     expect(send.className).not.toContain('min-h-13');
     expect(input.closest('div')?.className).toContain('items-end');
+  });
+});
+
+describe('募集一覧のカードの項目（2026-11-30 ユーザーの決定）', () => {
+  it('項目ごとに名前を付けて1行ずつ示し、主催者は示さない', async () => {
+    renderApp('/');
+    const card = (
+      await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' })
+    ).closest('article');
+    if (!card) throw new Error('カードがない');
+    const labels = Array.from(card.querySelectorAll('dt')).map((dt) => dt.textContent);
+    expect(labels).toEqual([
+      '開催時間：',
+      '開催場所：',
+      '種別：',
+      '対象レベル：',
+      '参加費：',
+      '募集人数：',
+    ]);
+    expect(card).not.toHaveTextContent('主催');
+    // 募集人数だけ、色の面と大きめの太い文字で示す
+    const capacity = card.querySelectorAll('dd')[5]?.firstElementChild;
+    expect(capacity?.className).toContain('text-lg');
+    expect(capacity?.className).toContain('bg-main-tint');
   });
 });

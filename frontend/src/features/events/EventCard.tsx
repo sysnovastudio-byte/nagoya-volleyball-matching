@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { EventStateBadge } from './EventStateBadge';
 import {
@@ -11,15 +12,15 @@ import {
 import type { EventState, PublicEvent } from './types';
 
 /**
- * 受付中と満員を、札のほかに日付の面と残り枠の色でも分ける（docs/11の5-2「状態の色」）。
+ * 受付中と満員を、札のほかに日付の面と募集人数の面の色でも分ける（docs/11の5-2「状態の色」）。
  * 受付中はメイン、満員はアクセントの色み。そのほかの状態は灰色にする。
  */
-const AVAILABILITY_LOOKS: Partial<Record<EventState, { date: string; remaining: string }>> = {
-  open: { date: 'bg-main-tint text-main-strong', remaining: 'text-main-strong' },
-  full: { date: 'bg-accent-tint text-accent-ink', remaining: 'text-accent-ink' },
+const AVAILABILITY_LOOKS: Partial<Record<EventState, { date: string }>> = {
+  open: { date: 'bg-main-tint text-main-strong' },
+  full: { date: 'bg-accent-tint text-accent-ink' },
 };
 
-const OTHER_LOOK = { date: 'bg-canvas text-sub', remaining: 'text-muted' };
+const OTHER_LOOK = { date: 'bg-canvas text-sub' };
 
 interface EventCardProps {
   event: PublicEvent;
@@ -69,24 +70,33 @@ export function EventCard({ event }: EventCardProps) {
             {event.title}
           </Link>
         </h3>
-        <p className="flex flex-wrap gap-x-4 font-medium text-sub">
-          <span>{formatTimeRange(event.startsAt, event.endsAt)}</span>
-          <span>{areaLabel(event.area)}</span>
-        </p>
-        <p className="flex flex-wrap gap-x-3 text-muted">
-          {event.kind && <span>{kindLabel(event.kind)}</span>}
-          <span>{levelsLabel(event.targetLevels)}</span>
-        </p>
-        <p className="flex w-full flex-wrap justify-between gap-x-3 font-bold">
-          <span>{formatFee(event.fee)}</span>
-          <span className={look.remaining}>
-            {event.state === 'full'
-              ? `満員（募集${event.capacity}人）`
-              : `残り${event.remaining}／${event.capacity}人`}
-          </span>
-        </p>
-        <p className="text-muted">主催：{event.hostNickname}</p>
+        {/* 項目ごとに名前を付け、1行ずつ示す（2026-11-30 ユーザーの決定） */}
+        <dl className="flex w-full flex-col gap-0.5">
+          <CardItem label="開催時間">{formatTimeRange(event.startsAt, event.endsAt)}</CardItem>
+          <CardItem label="開催場所">{areaLabel(event.area)}</CardItem>
+          {event.kind && <CardItem label="種別">{kindLabel(event.kind)}</CardItem>}
+          <CardItem label="対象レベル">{levelsLabel(event.targetLevels)}</CardItem>
+          <CardItem label="参加費">{formatFee(event.fee)}</CardItem>
+          {/* 募集人数だけ少し目立たせる（色の面と太い文字。2026-11-30 ユーザーの決定） */}
+          <CardItem label="募集人数">
+            <span className={`rounded-lg px-2 py-0.5 text-lg font-bold ${look.date}`}>
+              {event.state === 'full'
+                ? `満員（募集${event.capacity}人）`
+                : `残り${event.remaining}／${event.capacity}人`}
+            </span>
+          </CardItem>
+        </dl>
       </div>
     </article>
+  );
+}
+
+/** カードの1項目。名前（「開催時間：」など）と内容を1行に示す。主催者は示さない（2026-11-30 ユーザーの決定）。 */
+function CardItem({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-1">
+      <dt className="shrink-0 text-muted">{label}：</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
   );
 }

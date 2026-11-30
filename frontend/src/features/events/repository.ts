@@ -11,6 +11,7 @@ const notConnectedRepository: EventRepository = {
   createEvent: notConnected,
   getMyEvents: notConnected,
   cancelEvent: notConnected,
+  hideMyEvent: notConnected,
 };
 
 /**
@@ -30,6 +31,7 @@ function createRepository(): EventRepository {
       createEvent: async (input) => (await repository()).createEvent(input),
       getMyEvents: async () => (await repository()).getMyEvents(),
       cancelEvent: async (eventId) => (await repository()).cancelEvent(eventId),
+      hideMyEvent: async (eventId) => (await repository()).hideMyEvent(eventId),
     };
   }
   return notConnectedRepository;

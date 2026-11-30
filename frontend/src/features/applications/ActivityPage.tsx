@@ -6,6 +6,7 @@ import { Button, ButtonLink } from '../../components/ui/Button';
 import { COPY_FROM_PARAM } from '../events/eventForm';
 import { EventStateBadge } from '../events/EventStateBadge';
 import { formatDateTimeRange } from '../events/format';
+import { HideMyEventAction } from '../events/HideMyEventAction';
 import { useEventRepository } from '../events/repositoryContext';
 import type { MyEvent } from '../events/types';
 import { ApplicationStatusBadge } from './ApplicationStatusBadge';
@@ -92,7 +93,7 @@ export function ActivityPage() {
             募集一覧
           </h2>
           <ResourceView resource={hosted} onRetry={hosted.retry}>
-            {(items) => <HostedList items={items} />}
+            {(items) => <HostedList items={items} onChanged={hosted.reload} />}
           </ResourceView>
         </section>
       </div>
@@ -171,30 +172,20 @@ function ParticipationList({ items, filter, onFilterChange, onChanged }: Partici
   );
   return (
     <>
-      {/* 状態で絞り込む（2026-11-27 ユーザーの決定）。幅360pxでは折り返す */}
-      <div role="group" aria-label="応募の状態で絞り込む" className="mb-4 flex flex-wrap gap-2">
-        {PARTICIPATION_FILTERS.map((item) => {
-          const count = items.filter((candidate) =>
-            matchesParticipationFilter(candidate, item, now),
-          ).length;
-          return (
-            <Button
-              key={item}
-              size="small"
-              variant={item === filter ? 'primary' : 'secondary'}
-              aria-pressed={item === filter}
-              onClick={() => {
-                onFilterChange(item);
-              }}
-            >
-              {PARTICIPATION_FILTER_LABELS[item]}
-              <span className="ml-1 font-normal">
-                {count}
-                <span className="sr-only">件</span>
-              </span>
-            </Button>
-          );
-        })}
+      {/* 状態で絞り込む（2026-11-27 ユーザーの決定）。4つを横1列に収める（幅360pxでも折り返さない。2026-11-30 ユーザーの決定） */}
+      <div className="mb-4">
+        <SegmentedControl
+          label="応募の状態で絞り込む"
+          options={PARTICIPATION_FILTERS.map((item) => ({
+            value: item,
+            label: PARTICIPATION_FILTER_LABELS[item],
+            detail: `${String(
+              items.filter((candidate) => matchesParticipationFilter(candidate, item, now)).length,
+            )}件`,
+          }))}
+          value={filter}
+          onChange={onFilterChange}
+        />
       </div>
       {shown.length === 0 ? (
         <p className="py-6 text-center text-muted">
@@ -241,7 +232,7 @@ function ParticipationItem({ item, onChanged }: { item: MyParticipation; onChang
   );
 }
 
-function HostedList({ items }: { items: MyEvent[] }) {
+function HostedList({ items, onChanged }: { items: MyEvent[]; onChanged: () => void }) {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -253,9 +244,7 @@ function HostedList({ items }: { items: MyEvent[] }) {
     );
   }
   const { upcoming, past } = splitByTime(items, (item) => item);
-  const render = (item: MyEvent, index: number) => (
-    <HostedItem key={item.hidden ? `hidden-${index}-${item.startsAt}` : item.id} item={item} />
-  );
+  const render = (item: MyEvent) => <HostedItem key={item.id} item={item} onChanged={onChanged} />;
   return (
     <>
       <Group items={upcoming} render={render} />
@@ -264,7 +253,7 @@ function HostedList({ items }: { items: MyEvent[] }) {
   );
 }
 
-function HostedItem({ item }: { item: MyEvent }) {
+function HostedItem({ item, onChanged }: { item: MyEvent; onChanged: () => void }) {
   return (
     <li className="rounded-2xl border border-line bg-surface p-4">
       <EventHeading event={item} />
@@ -289,6 +278,12 @@ function HostedItem({ item }: { item: MyEvent }) {
             </ButtonLink>
           </div>
         </>
+      )}
+      {/* 終わった募集（終了・中止）と、非表示になった募集は、募集一覧から削除できる（2026-11-30 ユーザーの決定） */}
+      {(item.hidden || item.state === 'ended' || item.state === 'cancelled') && (
+        <div className="mt-2 flex">
+          <HideMyEventAction eventId={item.id} onChanged={onChanged} />
+        </div>
       )}
     </li>
   );
