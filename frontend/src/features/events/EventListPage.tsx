@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { PC_QUERY, useMediaQuery } from '../../app/useMediaQuery';
+import { useResource } from '../../app/useResource';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { StatusMessage } from '../../components/ui/StatusMessage';
 import { isMemberViewer, useViewer } from '../auth/sessionContext';
@@ -17,6 +18,7 @@ import {
 } from './eventFilter';
 import { municipalityLabel, stateLabel, wardLabel } from './format';
 import { HeroBand } from './HeroBand';
+import { useEventRepository } from './repositoryContext';
 import { useEventList } from './useEventList';
 
 const SKELETON_COUNT = 3;
@@ -42,6 +44,14 @@ export function EventListPage() {
   const panel = <EventFilterPanel key={filterKey(filter)} filter={filter} onApply={apply} />;
   // 表示の切り替えだけ。作成の可否は取得の窓口（本番はDB）が判定する
   const canCreate = isMemberViewer(viewer);
+  const repository = useEventRepository();
+  // 募集したことがある人には大きなボタン、ない人には小さなリンクで出す（2026-11-30 ユーザーの決定）
+  const hosted = useResource(`has-hosted:${String(canCreate)}`, async () =>
+    canCreate ? (await repository.getMyEvents()).length > 0 : false,
+  );
+  const hasHosted = hosted.result.status === 'ready' && hosted.result.value;
+  const showCreateButton = canCreate && hasHosted;
+  const showCreateLink = canCreate && hosted.result.status !== 'loading' && !hasHosted;
 
   return (
     <>
@@ -52,13 +62,21 @@ export function EventListPage() {
       >
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 id="event-list-heading" className="text-xl font-bold md:text-2xl">
-            これからの募集
+            募集一覧
           </h2>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="text-muted">開催日の順</p>
+            {showCreateLink && (
+              <Link
+                to="/events/new"
+                className="inline-flex min-h-11 items-center text-main-strong underline"
+              >
+                募集を作る
+              </Link>
+            )}
             {!isPc && (
+              // 条件を選んでいるときは塗りの色にし、選んでいることが一目で分かるようにする
               <Button
-                variant="secondary"
+                variant={count > 0 ? 'primary' : 'secondary'}
                 size="small"
                 aria-expanded={panelOpen}
                 aria-controls="event-filter"
@@ -69,7 +87,7 @@ export function EventListPage() {
                 {count > 0 ? `条件（${count}）` : '条件'}
               </Button>
             )}
-            {canCreate && (
+            {showCreateButton && (
               <div className="hidden lg:block">
                 <ButtonLink to="/events/new">募集を作る</ButtonLink>
               </div>
@@ -110,7 +128,7 @@ export function EventListPage() {
           />
         )}
       </section>
-      {canCreate && (
+      {showCreateButton && (
         // スマートフォンでは下部の移動の上に固定し、重ねない
         <div className="sticky bottom-(--member-nav-h) z-10 border-t border-line bg-surface px-4 py-3 lg:hidden">
           <div className="mx-auto flex max-w-160 flex-col">

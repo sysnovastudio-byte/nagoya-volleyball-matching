@@ -81,7 +81,7 @@ describe('通報（SAFE-01〜03）', () => {
     ['自分自身', 'user', A],
     ['自分の募集', 'event', 'dev-b-full'],
     ['非表示の募集', 'event', 'dev-hidden'],
-    ['申請していない終了した募集', 'event', 'dev-b-ended'],
+    ['応募していない終了した募集', 'event', 'dev-b-ended'],
     ['プロフィールのない人', 'user', 'dev-user-no-profile'],
     ['管理者', 'user', 'dev-admin'],
     ['ない対象', 'user', 'dev-unknown'],

@@ -13,7 +13,7 @@ interface StartApplicantConversationButtonProps {
 }
 
 /**
- * SCR-008 の「会話を始める」（MSG-06）。承認待ち・承認済みの申請者にだけ出す。
+ * SCR-008 の「会話を始める」（MSG-06）。承認待ち・承認済みの応募者にだけ出す。
  * すでに会話があれば、その会話を開く。開始できるかは窓口（本番はDB）が決める（DB-10）。
  */
 export function StartApplicantConversationButton({

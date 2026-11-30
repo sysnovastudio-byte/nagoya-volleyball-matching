@@ -11,8 +11,8 @@ export function canChangeOwnApplication(state: EventState) {
 }
 
 const ERRORS: Record<OwnActionRejection, string> = {
-  notFound: '申請が見つかりませんでした。',
-  invalidState: '申請の状態が変わったため、操作できませんでした。',
+  notFound: '応募が見つかりませんでした。',
+  invalidState: '応募の状態が変わったため、操作できませんでした。',
   notAccepting: '開催が始まったか、募集が中止されたため、操作できませんでした。',
 };
 
@@ -25,7 +25,7 @@ interface OwnApplicationActionsProps {
 }
 
 /**
- * 自分の申請の取り下げ（承認待ち、CND-10）と、参加のキャンセル（承認済み、APP-08）。
+ * 自分の応募の取り下げ（承認待ち、CND-10）と、参加のキャンセル（承認済み、APP-08）。
  * どちらも確認を挟む（docs/10の11-3）。押し間違いを防ぐため、文字だけのボタンで控えめに置く。
  */
 export function OwnApplicationActions({
@@ -53,7 +53,7 @@ export function OwnApplicationActions({
         ? await repository.cancelParticipation(applicationId)
         : await repository.retractApplication(applicationId);
       if (result.status === 'done') {
-        toast(isCancel ? '参加をキャンセルしました。' : '申請を取り下げました。');
+        toast(isCancel ? '参加をキャンセルしました。' : '応募を取り下げました。');
         setConfirming(false);
       } else {
         setError(ERRORS[result.reason]);
@@ -76,16 +76,16 @@ export function OwnApplicationActions({
       {confirming ? (
         <div
           role="group"
-          aria-label={isCancel ? '参加のキャンセルの確認' : '申請の取り下げの確認'}
+          aria-label={isCancel ? '参加のキャンセルの確認' : '応募の取り下げの確認'}
           className="rounded-xl border border-danger bg-surface p-3 text-left"
         >
           <p className="mb-2 font-bold">
             {isCancel
               ? 'キャンセルすると、開催場所住所を見られなくなり、主催者に知らせます。キャンセルしますか？'
-              : '取り下げると、この申請は主催者に判断されません。取り下げますか？'}
+              : '取り下げると、この応募は主催者に判断されません。取り下げますか？'}
           </p>
           <p className="mb-3 text-sub">
-            もう一度申請することはできます（同じ募集への申請は合計{MAX_ATTEMPTS}回まで）。
+            もう一度応募することはできます（同じ募集への応募は合計{MAX_ATTEMPTS}回まで）。
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -102,7 +102,7 @@ export function OwnApplicationActions({
                   : '取り下げています'
                 : isCancel
                   ? '参加をキャンセルする'
-                  : '申請を取り下げる'}
+                  : '応募を取り下げる'}
             </Button>
             <Button
               variant="secondary"
@@ -125,7 +125,7 @@ export function OwnApplicationActions({
             setError(null);
           }}
         >
-          {isCancel ? '参加をキャンセルする' : '申請を取り下げる'}
+          {isCancel ? '参加をキャンセルする' : '応募を取り下げる'}
         </Button>
       )}
     </div>

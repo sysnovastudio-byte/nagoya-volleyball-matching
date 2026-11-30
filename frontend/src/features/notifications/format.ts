@@ -4,13 +4,13 @@ import type { NotificationItem } from './types';
 /** 通知の文章。種類と募集から組み立てる（docs/06の4-11）。住所・停止の理由は含めない。 */
 export function notificationText(item: NotificationItem) {
   const name = !item.applicant
-    ? '申請した人'
+    ? '応募した人'
     : item.applicant.isWithdrawn
       ? displayName(item.applicant)
       : `${displayName(item.applicant)}さん`;
   switch (item.type) {
     case 'application_received':
-      return `${name}が参加を申請しました。`;
+      return `${name}が応募しました。`;
     case 'participation_cancelled':
       return `${name}が参加をキャンセルしました。`;
     case 'approval_revoked':
@@ -18,7 +18,7 @@ export function notificationText(item: NotificationItem) {
     case 'application_approved':
       return '参加が承認されました。';
     case 'application_rejected':
-      return '参加の申請は却下されました。';
+      return '応募は却下されました。';
     case 'event_cancelled':
       return '募集が中止されました。';
     case 'event_hidden':
@@ -27,7 +27,7 @@ export function notificationText(item: NotificationItem) {
 }
 
 /**
- * 通知から移る先（docs/10の6-4）。参加申請・キャンセルは申請者一覧、ほかは募集詳細。
+ * 通知から移る先（docs/10の6-4）。応募・キャンセルは応募者一覧、ほかは募集詳細。
  * 非表示の募集は詳細を見られないため、移る先を示さない。
  */
 export function notificationLink(item: NotificationItem) {

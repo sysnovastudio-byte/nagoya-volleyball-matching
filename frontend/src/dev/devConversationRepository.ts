@@ -164,7 +164,7 @@ export function createDevConversationRepository({
       if (!user.profile) return Promise.resolve({ status: 'rejected', reason: 'profileRequired' });
       const application = db.applications.find((item) => item.id === applicationId);
       const record = application && db.events.find((event) => event.id === application.eventId);
-      // 自分の募集の申請だけ。他人の募集の申請は、ない場合と同じに扱う
+      // 自分の募集の応募だけ。他人の募集の応募は、ない場合と同じに扱う
       if (!application || !record || record.hostId !== user.id) {
         return Promise.resolve({ status: 'rejected', reason: 'notAllowed' });
       }
@@ -177,7 +177,7 @@ export function createDevConversationRepository({
       if (existing) return Promise.resolve({ status: 'opened', conversationId: existing.id });
 
       const current = now();
-      // 相手の最新の申請が、承認待ち・承認済みであること（docs/11の3-1）
+      // 相手の最新の応募が、承認待ち・承認済みであること（docs/11の3-1）
       const latest = db.applications.findLast(
         (item) => item.eventId === record.id && item.userId === application.userId,
       );

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-
-const SERVICE_NAME = 'サービス名（仮）';
+import { SERVICE_NAME } from '../lib/serviceName';
 
 export function useDocumentTitle(title: string) {
   useEffect(() => {

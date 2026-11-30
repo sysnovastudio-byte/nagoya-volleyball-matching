@@ -28,7 +28,7 @@ function hidden(endsAt: string): MyParticipation {
   };
 }
 
-describe('申請と募集の絞り込み（参加する側）', () => {
+describe('募集と応募の絞り込み（参加する側）', () => {
   it.each([
     ['pending', 'open', 'pending'],
     ['pending', 'full', 'pending'],
@@ -39,7 +39,7 @@ describe('申請と募集の絞り込み（参加する側）', () => {
     ['cancelled', 'full', 'other'],
     ['revoked', 'open', 'other'],
     ['retracted', 'open', 'other'],
-  ] as const)('%s の申請（募集は %s）は %s に入る', (status, state, group) => {
+  ] as const)('%s の応募（募集は %s）は %s に入る', (status, state, group) => {
     expect(participationGroup(item(status, state), NOW)).toBe(group);
   });
 
@@ -48,7 +48,7 @@ describe('申請と募集の絞り込み（参加する側）', () => {
   });
 
   it.each(['ended', 'cancelled'] as const)(
-    '募集が %s なら、申請の状態によらず「終わったもの」に入る',
+    '募集が %s なら、応募の状態によらず「終わったもの」に入る',
     (state) => {
       expect(participationGroup(item('approved', state), NOW)).toBe('past');
       expect(participationGroup(item('pending', state), NOW)).toBe('past');

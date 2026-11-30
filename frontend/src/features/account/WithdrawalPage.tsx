@@ -141,7 +141,7 @@ function WithdrawalContent({ onStart, onFinish }: WithdrawalContentProps) {
 
 /**
  * 退会で行うこと（docs/06の5-8、docs/11の3-4）。住所が消えることを必ず示す（DB-01）。
- * 取り消す参加・申請があれば、その件数も示す（2026-11-27の決定）。
+ * 取り消す参加・応募があれば、その件数も示す（2026-11-27の決定）。
  */
 function WithdrawalExplanation({ check }: { check: WithdrawalCheck }) {
   const impact = check.status === 'available' ? check.impact : null;
@@ -161,10 +161,10 @@ function WithdrawalExplanation({ check }: { check: WithdrawalCheck }) {
           主催した募集の開催場所住所を、すべて削除します。終了・中止・開催中の募集の住所も削除します。
         </li>
         <li>
-          開催前の募集への参加はキャンセルし、承認待ちの申請は取り下げます。参加のキャンセルは、主催者へ通知します。
+          開催前の募集への参加はキャンセルし、承認待ちの応募は取り下げます。参加のキャンセルは、主催者へ通知します。
           {impact &&
             (impact.approvedParticipations > 0 || impact.pendingApplications > 0) &&
-            `（今の対象：参加${impact.approvedParticipations}件、承認待ちの申請${impact.pendingApplications}件）`}
+            `（今の対象：参加${impact.approvedParticipations}件、承認待ちの応募${impact.pendingApplications}件）`}
         </li>
         <li>受け取った通知と、自分がしたブロックを削除します。</li>
         <li>

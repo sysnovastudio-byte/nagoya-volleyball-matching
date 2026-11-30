@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     to: '/activity',
-    label: '申請と募集',
+    label: '募集と応募',
     icon: (
       <svg {...ICON_PROPS}>
         <rect x="5" y="4" width="14" height="17" rx="2" />

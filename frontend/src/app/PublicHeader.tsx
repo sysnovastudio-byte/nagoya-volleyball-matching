@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 import { ButtonLink } from '../components/ui/Button';
 import { loginPath } from '../features/auth/loginRedirect';
 import { useViewer } from '../features/auth/sessionContext';
+import { SERVICE_NAME } from '../lib/serviceName';
 import { MemberNav } from './MemberNav';
 
 /** restricted：管理者・利用停止中の人。一般の利用者の移動を出さず、設定だけに移れる */
@@ -12,7 +13,7 @@ interface PublicHeaderProps {
 }
 
 /**
- * 上部の帯（docs/11の5-1）。サービス名は仮（Q-38）。
+ * 上部の帯（docs/11の5-1）。サービス名は Q-38（2026-11-30 ユーザーの決定）。
  * 未ログインはログイン・新規登録、ログイン後はPCだけ主な移動を置く。
  * ログイン中は、スマートフォンでもニックネームを示す（だれでログインしているか分かるようにする）。
  */
@@ -30,7 +31,7 @@ export function PublicHeader({ mode }: PublicHeaderProps) {
           to="/"
           className="flex min-h-11 grow items-center font-bold text-main-strong hover:underline"
         >
-          サービス名（仮）
+          {SERVICE_NAME}
         </Link>
         {mode === 'guest' && (
           <nav aria-label="アカウント" className="flex shrink-0 items-center gap-1">

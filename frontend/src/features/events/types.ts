@@ -3,7 +3,7 @@ import type { ApplicationStatus } from '../applications/types';
 
 /**
  * 募集の状態（docs/06の5-12）。一覧には受付中・満員・締切だけが出る。
- * 終了・中止は、主催者と申請したことがある人にだけ返す（DB-08）。非表示は状態として返さない。
+ * 終了・中止は、主催者と応募したことがある人にだけ返す（DB-08）。非表示は状態として返さない。
  */
 export type EventState = 'open' | 'full' | 'closed' | 'ongoing' | 'ended' | 'cancelled';
 
@@ -121,14 +121,14 @@ export interface PublicEvent {
 export interface EventDetail extends PublicEvent {
   /** 見ている人が主催者か。判定は取得の窓口が行い、画面はIDを扱わない */
   isHost: boolean;
-  /** 見ている人の最新の申請。未申請・主催者・未ログインは null */
+  /** 見ている人の最新の応募。未応募・主催者・未ログインは null */
   myApplication: {
     id: string;
     status: ApplicationStatus;
-    /** キャンセル・取り下げの後で、申請が合計3回に達していない（docs/11の2-2） */
+    /** キャンセル・取り下げの後で、応募が合計3回に達していない（docs/11の2-2） */
     canReapply: boolean;
   } | null;
-  /** 主催者だけに返す、申請の人数。主催者以外は null */
+  /** 主催者だけに返す、応募の人数。主催者以外は null */
   hostSummary: { approvedCount: number; pendingCount: number } | null;
 }
 
@@ -215,7 +215,7 @@ export interface EventRepository {
   getMyEvents(): Promise<MyEvent[]>;
   /**
    * 自分が主催する募集を中止する（CND-03、docs/06の6-5の cancel_event）。開催開始前だけで、元に戻せない。
-   * 承認待ち・承認済みの人へ通知する。申請の状態は変えない（docs/06の5-12）
+   * 承認待ち・承認済みの人へ通知する。応募の状態は変えない（docs/06の5-12）
    */
   cancelEvent(eventId: string): Promise<CancelEventResult>;
 }

@@ -78,8 +78,8 @@ export function BlockConfirm({ userId, name, onClose, onChanged }: BlockConfirmP
     >
       <p className="mb-2 font-bold">{name}さんをブロックしますか？</p>
       <ul className="mb-3 list-disc pl-5 text-sub">
-        <li>お互いに、メッセージの送信と、新しい会話・参加申請ができなくなります。</li>
-        <li>すでにある申請・参加と、これまでの会話は、そのまま残ります。</li>
+        <li>お互いに、メッセージの送信と、新しい会話・応募ができなくなります。</li>
+        <li>すでにある応募・参加と、これまでの会話は、そのまま残ります。</li>
         <li>相手に、ブロックしたことは知らされません。</li>
         <li>解除は、相手のプロフィールでできます。</li>
       </ul>
@@ -117,7 +117,7 @@ export function BlockedNotice({ userId, onChanged }: { userId: string; onChanged
   return (
     <div className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface p-4">
       <p className="font-bold">この相手をブロックしています。</p>
-      <p className="text-sub">お互いに、メッセージの送信と新しい参加申請ができません。</p>
+      <p className="text-sub">お互いに、メッセージの送信と新しい応募ができません。</p>
       {errorLine}
       <Button
         variant="secondary"

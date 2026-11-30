@@ -70,13 +70,13 @@ export function createDevEventRepository({
   // 一般の操作ができる人だけ。管理者・利用停止中の人は、未ログインと同じに扱う
   const currentUser = () => findDevMember(db, session.getUserId());
 
-  /** 見ている人の申請。古い順。 */
+  /** 見ている人の応募。古い順。 */
   const myApplications = (eventId: string, userId: string | undefined) =>
     db.applications
       .filter((application) => application.eventId === eventId && application.userId === userId)
       .sort((a, b) => a.attemptNo - b.attemptNo);
 
-  /** 見ている人の、最新の申請。 */
+  /** 見ている人の、最新の応募。 */
   const myApplication = (eventId: string, userId: string | undefined) =>
     myApplications(eventId, userId).at(-1);
 
@@ -102,14 +102,14 @@ export function createDevEventRepository({
       const record = db.events.find((event) => event.id === id);
       if (!record) return Promise.resolve(null);
       const state = devEventState(db, record, now());
-      // 非表示の募集は、申請・募集の管理で開催日時だけを示す（docs/11の4-4）。詳細は見せない
+      // 非表示の募集は、応募・募集の管理で開催日時だけを示す（docs/11の4-4）。詳細は見せない
       if (state === 'hidden') return Promise.resolve(null);
 
       const userId = currentUser()?.id;
       const isHost = record.hostId === userId;
       const applications = myApplications(record.id, userId);
       const application = applications.at(-1);
-      // 終了・中止は、主催者と申請したことがある人だけ（DB-08）
+      // 終了・中止は、主催者と応募したことがある人だけ（DB-08）
       if (!PUBLIC_STATES.includes(state) && !isHost && !application) {
         return Promise.resolve(null);
       }
@@ -120,7 +120,7 @@ export function createDevEventRepository({
           ? {
               id: application.id,
               status: application.status,
-              // キャンセル・取り下げの後だけ、合計3回まで再申請できる（docs/11の2-2）
+              // キャンセル・取り下げの後だけ、合計3回まで再応募できる（docs/11の2-2）
               canReapply:
                 (application.status === 'cancelled' || application.status === 'retracted') &&
                 applications.length < MAX_ATTEMPTS,
@@ -211,7 +211,7 @@ export function createDevEventRepository({
         return Promise.resolve({ status: 'rejected', reason: 'notCancellable' });
       }
       record.status = 'cancelled';
-      // 承認待ち・承認済みの人へ1件ずつ通知する（NTF-04）。申請の状態は変えない
+      // 承認待ち・承認済みの人へ1件ずつ通知する（NTF-04）。応募の状態は変えない
       notifyEventCancelled(db, record, current);
       return Promise.resolve({ status: 'cancelled' });
     },

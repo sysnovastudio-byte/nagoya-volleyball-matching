@@ -36,9 +36,9 @@ const TAB_LABELS: Record<Tab, string> = {
 };
 
 const EMPTY_MESSAGES: Record<Tab, string> = {
-  pending: '承認待ちの申請はありません。',
+  pending: '承認待ちの応募はありません。',
   approved: '承認済みの人はいません。',
-  other: 'そのほかの申請はありません。',
+  other: 'そのほかの応募はありません。',
 };
 
 /** 却下・キャンセル・承認取り消し・取り下げは「そのほか」に示す（docs/10の11-3）。 */
@@ -49,7 +49,7 @@ function tabOf(applicant: Applicant): Tab {
 }
 
 /**
- * SCR-008 申請者一覧（APP-02〜05・APP-11・MSG-06）。主催者だけが見られる。
+ * SCR-008 応募者一覧（APP-02〜05・APP-11・MSG-06）。主催者だけが見られる。
  * スマートフォンはカード、PC（1024px以上）は表。
  */
 export function ApplicantsPage() {
@@ -77,18 +77,18 @@ export function ApplicantsPage() {
 }
 
 function Loading() {
-  useDocumentTitle('申請者一覧');
+  useDocumentTitle('応募者一覧');
   return (
     <div role="status" className="px-4 py-12 text-center text-muted">
-      申請者を読み込んでいます
+      応募者を読み込んでいます
     </div>
   );
 }
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
-  useDocumentTitle('申請者一覧');
+  useDocumentTitle('応募者一覧');
   return (
-    <StatusMessage title="申請者を読み込めませんでした" headingLevel="h1" role="alert">
+    <StatusMessage title="応募者を読み込めませんでした" headingLevel="h1" role="alert">
       <p>通信の状態を確認して、もう一度お試しください。</p>
       <Button onClick={onRetry}>もう一度読み込む</Button>
     </StatusMessage>
@@ -102,17 +102,17 @@ interface ForbiddenProps {
 
 /** 権限がない場合の表示（docs/11の追加-08）。 */
 function Forbidden({ eventId, reason }: ForbiddenProps) {
-  useDocumentTitle('申請者一覧');
+  useDocumentTitle('応募者一覧');
   return (
-    <StatusMessage title="申請者一覧を表示できません" headingLevel="h1">
+    <StatusMessage title="応募者一覧を表示できません" headingLevel="h1">
       {reason === 'hidden' ? (
         <>
-          <p>この募集は非表示になったため、申請者一覧を表示できません。</p>
-          <ButtonLink to="/activity">申請と募集へ</ButtonLink>
+          <p>この募集は非表示になったため、応募者一覧を表示できません。</p>
+          <ButtonLink to="/activity">募集と応募へ</ButtonLink>
         </>
       ) : (
         <>
-          <p>申請者一覧は、募集の主催者だけが見られます。</p>
+          <p>応募者一覧は、募集の主催者だけが見られます。</p>
           <ButtonLink to={`/events/${eventId}`}>募集詳細へ</ButtonLink>
         </>
       )}
@@ -121,15 +121,15 @@ function Forbidden({ eventId, reason }: ForbiddenProps) {
 }
 
 const DECISION_ERRORS: Record<DecisionRejection, string> = {
-  notFound: '申請が見つかりませんでした。',
-  notPending: 'この申請は、すでに承認または却下されています。',
+  notFound: '応募が見つかりませんでした。',
+  notPending: 'この応募は、すでに承認または却下されています。',
   full: '定員が変わったため、承認できませんでした。もう一度お試しください。',
   capacityLimit: `定員が上限の${EVENT_LIMITS.capacityMax}人のため、これ以上増やせません。`,
   notAccepting: '開催が始まったか、受付ができない状態のため、操作できませんでした。',
 };
 
 const REVOKE_ERRORS: Record<RevokeRejection, string> = {
-  notFound: '申請が見つかりませんでした。',
+  notFound: '応募が見つかりませんでした。',
   notApproved: 'この参加は、すでにキャンセルまたは取り消しされています。',
   reasonRequired: '取り消しの理由を選んでください。',
   notAccepting: '開催が始まったか、受付ができない状態のため、操作できませんでした。',
@@ -154,7 +154,7 @@ interface ApplicantsProps {
 }
 
 function Applicants({ list, onChanged }: ApplicantsProps) {
-  useDocumentTitle(`申請者一覧：${list.event.title}`);
+  useDocumentTitle(`応募者一覧：${list.event.title}`);
   const repository = useApplicationRepository();
   const [tab, setTab] = useState<Tab>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -191,7 +191,7 @@ function Applicants({ list, onChanged }: ApplicantsProps) {
             ? expandTo === null
               ? `${name}さんの参加を承認しました。`
               : `定員を${expandTo}人に増やして、${name}さんの参加を承認しました。`
-            : `${name}さんの申請を却下しました。`,
+            : `${name}さんの応募を却下しました。`,
         );
       } else {
         setError(DECISION_ERRORS[result.reason]);
@@ -227,7 +227,7 @@ function Applicants({ list, onChanged }: ApplicantsProps) {
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pt-2 pb-8 lg:max-w-280">
-      <h1 className="mt-1 text-2xl font-bold">申請者一覧</h1>
+      <h1 className="mt-1 text-2xl font-bold">応募者一覧</h1>
       <div className="mt-1 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
         <EventStateBadge state={event.state} />
         <p className="font-bold">{event.title}</p>
@@ -264,7 +264,7 @@ function Applicants({ list, onChanged }: ApplicantsProps) {
       )}
 
       <SegmentedControl
-        label="申請の状態"
+        label="応募の状態"
         options={(Object.keys(TAB_LABELS) as Tab[]).map((value) => ({
           value,
           label: TAB_LABELS[value],
@@ -373,7 +373,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
   return (
     <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
       <table className="w-full border-collapse text-left">
-        <caption className="sr-only">申請者</caption>
+        <caption className="sr-only">応募者</caption>
         <thead className="border-b border-line text-sub">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">
@@ -392,7 +392,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
               自己紹介
             </th>
             <th scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
-              申請日時
+              応募日時
             </th>
             <th scope="col" className="px-4 py-3 font-medium">
               状態
@@ -521,7 +521,7 @@ function ApplicantCard({ applicant, children }: ApplicantCardProps) {
               </>
             )}
             <div className="flex gap-2">
-              <dt>申請日時</dt>
+              <dt>応募日時</dt>
               <dd>{formatAppliedAt(applicant.appliedAt)}</dd>
             </div>
           </dl>
@@ -577,11 +577,11 @@ function DecisionActions({
     return (
       <div
         role="group"
-        aria-label={`${name}さんの申請の却下の確認`}
+        aria-label={`${name}さんの応募の却下の確認`}
         className="rounded-xl border border-danger p-3"
       >
         <p className="mb-2 font-bold">
-          却下すると、{name}さんはこの募集にもう申請できません。却下しますか？
+          却下すると、{name}さんはこの募集にもう応募できません。却下しますか？
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="danger" size="small" disabled={disabled} onClick={onReject}>
@@ -627,7 +627,7 @@ function DecisionActions({
         variant="secondary"
         size="small"
         disabled={disabled}
-        aria-label={`${name}さんの申請を却下する`}
+        aria-label={`${name}さんの応募を却下する`}
         onClick={onAskReject}
       >
         却下する
@@ -650,7 +650,7 @@ interface RevokeActionsProps {
 
 /**
  * 承認の取り消し（APP-11）。理由を選び、確認してから行う（docs/10の11-3）。
- * 相手が再申請できなくなることと、住所を見られなくなることを示す。
+ * 相手が再応募できなくなることと、住所を見られなくなることを示す。
  */
 function RevokeActions({
   name,
@@ -689,7 +689,7 @@ function RevokeActions({
     >
       <p className="mb-2 font-bold">
         取り消すと、{name}
-        さんは開催場所住所を見られなくなり、この募集にもう申請できません。{name}さんに通知します。
+        さんは開催場所住所を見られなくなり、この募集にもう応募できません。{name}さんに通知します。
       </p>
       <fieldset className="mb-3">
         <legend className="mb-1 font-bold">

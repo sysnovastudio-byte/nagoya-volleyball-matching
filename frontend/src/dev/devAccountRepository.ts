@@ -53,7 +53,7 @@ export function createDevAccountRepository({
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .map(({ id, title, startsAt, endsAt }) => ({ id, title, startsAt, endsAt }));
 
-  /** 取り消す参加・申請。開催開始前で、中止していない募集だけ（中止した募集の参加は変えない） */
+  /** 取り消す参加・応募。開催開始前で、中止していない募集だけ（中止した募集の参加は変えない） */
   const affectedApplications = (userId: string, current: Date) =>
     db.applications.flatMap((application) => {
       if (application.userId !== userId) return [];

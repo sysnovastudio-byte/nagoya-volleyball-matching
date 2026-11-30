@@ -61,7 +61,7 @@ describe('ログイン後の移動', () => {
     await waitFor(() => {
       expect(labels(top)).toEqual([
         'ホーム',
-        '申請と募集',
+        '募集と応募',
         '会話',
         '2通知（未読2件）',
         'プロフィール：あおい',
@@ -69,7 +69,7 @@ describe('ログイン後の移動', () => {
     });
     expect(labels(bottom)).toEqual([
       'ホーム',
-      '申請と募集',
+      '募集と応募',
       '会話',
       '2通知（未読2件）',
       'プロフィール',
@@ -138,7 +138,7 @@ describe('募集作成', () => {
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
     expect(await screen.findByText('ダミー住所Q（架空）')).toBeInTheDocument();
     expect(screen.getByText('ダミー体育館Q')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: '申請者を見る' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: '応募者を見る' })[0]).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/events\/.+\/applicants$/) as string,
     );
@@ -279,7 +279,7 @@ describe('募集作成', () => {
         .map((term) => term.textContent),
     ).toEqual([
       'タイトル',
-      '日時',
+      '開催日時',
       '開催地',
       '対象レベル',
       '募集人数',
@@ -349,7 +349,7 @@ describe('募集作成', () => {
 
     await user.click(screen.getByRole('button', { name: 'やめる' }));
     await user.click(screen.getByRole('button', { name: '入力をやめる' }));
-    expect(await screen.findByText('これからの募集')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '募集一覧' })).toBeInTheDocument();
   });
 
   it('入力中に下部の移動を押したときも確認し、続けるなら入力を残す', async () => {
@@ -373,7 +373,7 @@ describe('募集作成', () => {
 
     await user.click(homeLink());
     await user.click(screen.getByRole('button', { name: '入力をやめる' }));
-    expect(await screen.findByText('これからの募集')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '募集一覧' })).toBeInTheDocument();
   });
 
   it('何も入力していなければ、確認せずに移る', async () => {
@@ -475,13 +475,13 @@ describe('募集作成', () => {
 });
 
 describe('募集詳細（主催者）', () => {
-  it('住所・施設名・集合場所と、「申請者を見る」を示す', async () => {
+  it('住所・施設名・集合場所と、「応募者を見る」を示す', async () => {
     renderApp(`/events/${HOSTED_EVENT}`, { userId: HOST });
 
     expect(await screen.findByText('ダミー住所A（架空）')).toBeInTheDocument();
     expect(screen.getByText('ダミー体育館A')).toBeInTheDocument();
     expect(screen.getByText(/ダミーの集合場所/)).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: '申請者を見る' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: '応募者を見る' })[0]).toHaveAttribute(
       'href',
       `/events/${HOSTED_EVENT}/applicants`,
     );
@@ -495,7 +495,7 @@ describe('募集詳細（主催者）', () => {
 
     expect(await screen.findByText('参加が承認された人だけに表示されます。')).toBeInTheDocument();
     expect(screen.queryByText('ダミー住所A（架空）')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: '申請者を見る' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '応募者を見る' })).not.toBeInTheDocument();
   });
 });
 
@@ -543,13 +543,13 @@ describe('募集の中止（SCR-006）', () => {
     await user.click(within(group).getByRole('button', { name: 'やめる' }));
 
     expect(screen.queryByRole('group', { name: '募集の中止の確認' })).not.toBeInTheDocument();
-    expect(screen.getAllByText('受付中').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('募集中').length).toBeGreaterThan(0);
   });
 
   it('開催中の募集には、中止を出さない', async () => {
     renderApp('/events/dev-ongoing', { userId: HOST });
 
-    await screen.findAllByRole('link', { name: '申請者を見る' });
+    await screen.findAllByRole('link', { name: '応募者を見る' });
     expect(screen.queryByRole('button', { name: '募集を中止する' })).not.toBeInTheDocument();
   });
 
@@ -586,16 +586,16 @@ async function findFirstButton(name: string | RegExp) {
   return button;
 }
 
-describe('募集詳細（申請者）', () => {
-  it('未申請 → 申請すると、承認待ちになる', async () => {
+describe('募集詳細（応募者）', () => {
+  it('未応募 → 応募すると、承認待ちになる', async () => {
     const user = userEvent.setup();
     renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
 
-    await user.click(await findFirstButton('参加を申請する'));
+    await user.click(await findFirstButton('応募する'));
 
-    expect(await findToast()).toHaveTextContent('参加を申請しました。');
+    expect(await findToast()).toHaveTextContent('応募しました。');
     expect((await screen.findAllByText('承認待ち')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: '参加を申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募する' })).not.toBeInTheDocument();
     expect(screen.queryByText('ダミー住所A（架空）')).not.toBeInTheDocument();
   });
 
@@ -606,37 +606,37 @@ describe('募集詳細（申請者）', () => {
     expect(screen.getAllByText('承認済み').length).toBeGreaterThan(0);
   });
 
-  it('却下なら、その旨を示し、申請できない', async () => {
+  it('却下なら、その旨を示し、応募できない', async () => {
     renderApp('/events/dev-spike-practice', { userId: 'dev-user-a' });
 
     expect(
-      (await screen.findAllByText('この募集への申請は却下されました。')).length,
+      (await screen.findAllByText('この募集への応募は却下されました。')).length,
     ).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: '参加を申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募する' })).not.toBeInTheDocument();
   });
 
-  it('開催中の募集では、申請できない案内を示す', async () => {
-    // 申請の記録がない利用者にする
+  it('開催中の募集では、応募できない案内を示す', async () => {
+    // 応募の記録がない利用者にする
     renderApp('/events/dev-ongoing', { userId: 'dev-member-13' });
 
-    expect((await screen.findAllByText('開催中のため、申請できません。')).length).toBeGreaterThan(
+    expect((await screen.findAllByText('開催中のため、応募できません。')).length).toBeGreaterThan(
       0,
     );
-    expect(screen.queryByRole('button', { name: '参加を申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募する' })).not.toBeInTheDocument();
   });
 
-  it('満員の募集でも、主催者が判断することを添えて申請できる', async () => {
+  it('満員の募集でも、主催者が判断することを添えて応募できる', async () => {
     const user = userEvent.setup();
     renderApp('/events/dev-easy-morning', { userId: 'dev-member-13' });
 
     expect(
-      (await screen.findAllByText('満員です。申請すると主催者が判断します。')).length,
+      (await screen.findAllByText('満員です。応募すると主催者が判断します。')).length,
     ).toBeGreaterThan(0);
-    const [button] = screen.getAllByRole('button', { name: '参加を申請する' });
-    if (!button) throw new Error('申請のボタンがありません。');
+    const [button] = screen.getAllByRole('button', { name: '応募する' });
+    if (!button) throw new Error('応募のボタンがありません。');
     await user.click(button);
 
-    expect(await findToast()).toHaveTextContent('申請しました');
+    expect(await findToast()).toHaveTextContent('応募しました');
     expect((await screen.findAllByText('承認待ち')).length).toBeGreaterThan(0);
   });
 
@@ -646,13 +646,13 @@ describe('募集詳細（申請者）', () => {
     expect(await screen.findByText('ダミー住所F（架空）')).toBeInTheDocument();
   });
 
-  it('主催者には、申請のボタンを出さない', async () => {
+  it('主催者には、応募のボタンを出さない', async () => {
     renderApp(`/events/${HOSTED_EVENT}`, { userId: HOST });
 
-    expect((await screen.findAllByRole('link', { name: '申請者を見る' })).length).toBeGreaterThan(
+    expect((await screen.findAllByRole('link', { name: '応募者を見る' })).length).toBeGreaterThan(
       0,
     );
-    expect(screen.queryByRole('button', { name: '参加を申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募する' })).not.toBeInTheDocument();
   });
 
   it('プロフィール未登録の人には、登録を案内する', async () => {
@@ -663,7 +663,7 @@ describe('募集詳細（申請者）', () => {
   });
 });
 
-describe('申請者一覧', () => {
+describe('応募者一覧', () => {
   it('承認の取り消しは、理由を選び確認してから行い、「そのほか」に移る', async () => {
     const user = userEvent.setup();
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
@@ -672,7 +672,7 @@ describe('申請者一覧', () => {
     await user.click(screen.getByRole('button', { name: /承認済み/ }));
     await user.click(screen.getByRole('button', { name: 'ひなたさんの承認を取り消す' }));
     const group = screen.getByRole('group', { name: 'ひなたさんの承認の取り消しの確認' });
-    expect(group).toHaveTextContent('この募集にもう申請できません');
+    expect(group).toHaveTextContent('この募集にもう応募できません');
     const submit = within(group).getByRole('button', { name: '承認を取り消す' });
     // 理由を選ぶまでは押せない
     expect(submit).toBeDisabled();
@@ -721,19 +721,19 @@ describe('申請者一覧', () => {
     const user = userEvent.setup();
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
-    await user.click(await screen.findByRole('button', { name: 'りくさんの申請を却下する' }));
-    const confirm = screen.getByRole('group', { name: 'りくさんの申請の却下の確認' });
+    await user.click(await screen.findByRole('button', { name: 'りくさんの応募を却下する' }));
+    const confirm = screen.getByRole('group', { name: 'りくさんの応募の却下の確認' });
     await user.click(within(confirm).getByRole('button', { name: 'やめる' }));
     expect(screen.getByRole('button', { name: 'りくさんを承認する' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'りくさんの申請を却下する' }));
+    await user.click(screen.getByRole('button', { name: 'りくさんの応募を却下する' }));
     await user.click(
-      within(screen.getByRole('group', { name: 'りくさんの申請の却下の確認' })).getByRole(
+      within(screen.getByRole('group', { name: 'りくさんの応募の却下の確認' })).getByRole(
         'button',
         { name: '却下する' },
       ),
     );
-    expect(await findToast()).toHaveTextContent('りくさんの申請を却下しました。');
+    expect(await findToast()).toHaveTextContent('りくさんの応募を却下しました。');
   });
 
   it('満員の募集では、定員を増やすことを確かめてから承認する', async () => {
@@ -768,27 +768,27 @@ describe('申請者一覧', () => {
     expect(screen.getAllByRole('button', { name: /を承認する$/ })).toHaveLength(2);
   });
 
-  it('他人の募集の申請者一覧は見られない', async () => {
+  it('他人の募集の応募者一覧は見られない', async () => {
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: 'dev-user-a' });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請者一覧を表示できません' }),
+      await screen.findByRole('heading', { level: 1, name: '応募者一覧を表示できません' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('申請者一覧は、募集の主催者だけが見られます。')).toBeInTheDocument();
+    expect(screen.getByText('応募者一覧は、募集の主催者だけが見られます。')).toBeInTheDocument();
     expect(screen.queryByText('りく')).not.toBeInTheDocument();
   });
 
-  it('非表示の募集の申請者一覧は、主催者にも見せない', async () => {
+  it('非表示の募集の応募者一覧は、主催者にも見せない', async () => {
     renderApp('/events/dev-b-hidden/applicants', { userId: HOST });
 
     expect(
-      await screen.findByText('この募集は非表示になったため、申請者一覧を表示できません。'),
+      await screen.findByText('この募集は非表示になったため、応募者一覧を表示できません。'),
     ).toBeInTheDocument();
   });
 });
 
-describe('キャンセル・取り下げ・再申請（SCR-006）', () => {
-  it('承認済みの参加は、確認してからキャンセルし、住所を隠して再申請を示す', async () => {
+describe('キャンセル・取り下げ・再応募（SCR-006）', () => {
+  it('承認済みの参加は、確認してからキャンセルし、住所を隠して再応募を示す', async () => {
     const user = userEvent.setup();
     renderApp('/events/dev-family-morning', { userId: 'dev-user-a' });
     await screen.findByText('ダミー住所E（架空）');
@@ -804,7 +804,7 @@ describe('キャンセル・取り下げ・再申請（SCR-006）', () => {
       expect(screen.queryByText('ダミー住所E（架空）')).not.toBeInTheDocument();
     });
     expect(screen.getAllByText('キャンセル').length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: 'もう一度申請する' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'もう一度応募する' }).length).toBeGreaterThan(0);
   });
 
   it('キャンセルの確認は、やめると何もしない', async () => {
@@ -820,54 +820,54 @@ describe('キャンセル・取り下げ・再申請（SCR-006）', () => {
     expect(screen.getByText('ダミー住所E（架空）')).toBeInTheDocument();
   });
 
-  it('承認待ちの申請は、確認してから取り下げる', async () => {
+  it('承認待ちの応募は、確認してから取り下げる', async () => {
     const user = userEvent.setup();
     renderApp('/events/dev-weekday-night', { userId: 'dev-user-a' });
 
-    await user.click(await findFirstButton('申請を取り下げる'));
-    const [group] = screen.getAllByRole('group', { name: '申請の取り下げの確認' });
+    await user.click(await findFirstButton('応募を取り下げる'));
+    const [group] = screen.getAllByRole('group', { name: '応募の取り下げの確認' });
     if (!group) throw new Error('確認がありません。');
-    await user.click(within(group).getByRole('button', { name: '申請を取り下げる' }));
+    await user.click(within(group).getByRole('button', { name: '応募を取り下げる' }));
 
-    expect(await findToast()).toHaveTextContent('申請を取り下げました。');
+    expect(await findToast()).toHaveTextContent('応募を取り下げました。');
     expect((await screen.findAllByText('取り下げ')).length).toBeGreaterThan(0);
   });
 
-  it('キャンセルした満員の募集に、もう一度申請できる', async () => {
+  it('キャンセルした満員の募集に、もう一度応募できる', async () => {
     const user = userEvent.setup();
     renderApp('/events/dev-easy-morning', { userId: 'dev-user-a' });
 
     expect((await screen.findAllByText('参加をキャンセルしました。')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('満員です。申請すると主催者が判断します。').length).toBeGreaterThan(
+    expect(screen.getAllByText('満員です。応募すると主催者が判断します。').length).toBeGreaterThan(
       0,
     );
-    expect(screen.getAllByText('同じ募集への申請は合計3回までです。').length).toBeGreaterThan(0);
-    await user.click(await findFirstButton('もう一度申請する'));
+    expect(screen.getAllByText('同じ募集への応募は合計3回までです。').length).toBeGreaterThan(0);
+    await user.click(await findFirstButton('もう一度応募する'));
 
-    expect(await findToast()).toHaveTextContent('参加を申請しました。');
+    expect(await findToast()).toHaveTextContent('応募しました。');
     expect((await screen.findAllByText('承認待ち')).length).toBeGreaterThan(0);
   });
 
-  it('承認を取り消された募集では、再申請できないことを示す', async () => {
+  it('承認を取り消された募集では、再応募できないことを示す', async () => {
     renderApp('/events/dev-b-full', { userId: 'dev-user-a' });
 
     expect(
       (
         await screen.findAllByText(
-          '主催者が参加の承認を取り消しました。この募集には、もう申請できません。',
+          '主催者が参加の承認を取り消しました。この募集には、もう応募できません。',
         )
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.getAllByText('承認取り消し').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /申請する/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /応募する/ })).not.toBeInTheDocument();
   });
 
-  it('却下の後は、取り下げ・再申請の操作を出さない', async () => {
+  it('却下の後は、取り下げ・再応募の操作を出さない', async () => {
     renderApp('/events/dev-spike-practice', { userId: 'dev-user-a' });
 
-    await screen.findAllByText('この募集への申請は却下されました。');
-    expect(screen.queryByRole('button', { name: 'もう一度申請する' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '申請を取り下げる' })).not.toBeInTheDocument();
+    await screen.findAllByText('この募集への応募は却下されました。');
+    expect(screen.queryByRole('button', { name: 'もう一度応募する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募を取り下げる' })).not.toBeInTheDocument();
   });
 
   it('開催中の承認済みには、キャンセルを出さない', async () => {
@@ -878,11 +878,11 @@ describe('キャンセル・取り下げ・再申請（SCR-006）', () => {
   });
 });
 
-describe('申請と募集', () => {
-  it('自分の申請の状態を示し、非表示の募集は開催日時だけを示す', async () => {
+describe('募集と応募', () => {
+  it('自分の応募の状態を示し、非表示の募集は開催日時だけを示す', async () => {
     renderApp('/activity', { userId: 'dev-user-a' });
 
-    const section = await screen.findByRole('region', { name: '参加する側' });
+    const section = await screen.findByRole('region', { name: '応募一覧' });
     const link = await within(section).findByRole('link', { name: '平日夜にしっかり動く会' });
     expect(link.closest('li')).toHaveTextContent('承認待ち');
     expect(
@@ -897,13 +897,13 @@ describe('申請と募集', () => {
     expect(within(section).getByRole('heading', { name: '終わった募集' })).toBeInTheDocument();
   });
 
-  it('参加する側を、申請の状態で絞り込める', async () => {
+  it('参加する側を、応募の状態で絞り込める', async () => {
     const user = userEvent.setup();
     renderApp('/activity', { userId: 'dev-user-a' });
 
-    const section = await screen.findByRole('region', { name: '参加する側' });
+    const section = await screen.findByRole('region', { name: '応募一覧' });
     await within(section).findByRole('link', { name: '平日夜にしっかり動く会' });
-    const filters = within(section).getByRole('group', { name: '申請の状態で絞り込む' });
+    const filters = within(section).getByRole('group', { name: '応募の状態で絞り込む' });
     expect(within(filters).getByRole('button', { name: /すべて/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -948,11 +948,11 @@ describe('申請と募集', () => {
     const user = userEvent.setup();
     renderApp('/activity', { userId: 'dev-user-a' });
 
-    const section = await screen.findByRole('region', { name: '参加する側' });
+    const section = await screen.findByRole('region', { name: '応募一覧' });
     const item = (
       await within(section).findByRole('link', { name: '家族や友人と楽しむ午前バレー' })
     ).closest('li');
-    if (!item) throw new Error('申請がありません。');
+    if (!item) throw new Error('応募がありません。');
     await user.click(within(item).getByRole('button', { name: '参加をキャンセルする' }));
     await user.click(
       within(within(item).getByRole('group')).getByRole('button', { name: '参加をキャンセルする' }),
@@ -965,28 +965,28 @@ describe('申請と募集', () => {
     expect(within(item).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('キャンセル・取り下げの申請には、操作を出さない', async () => {
+  it('キャンセル・取り下げの応募には、操作を出さない', async () => {
     renderApp('/activity', { userId: 'dev-user-a' });
 
-    const section = await screen.findByRole('region', { name: '参加する側' });
+    const section = await screen.findByRole('region', { name: '応募一覧' });
     const item = (await within(section).findByRole('link', { name: '日曜朝のゆるバレー' })).closest(
       'li',
     );
-    if (!item) throw new Error('申請がありません。');
+    if (!item) throw new Error('応募がありません。');
     expect(item).toHaveTextContent('キャンセル');
     expect(within(item).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('主催した募集と人数を示し、申請者一覧へ移れる', async () => {
+  it('主催した募集と人数を示し、応募者一覧へ移れる', async () => {
     renderApp('/activity', { userId: HOST });
 
-    const section = await screen.findByRole('region', { name: '主催する側' });
+    const section = await screen.findByRole('region', { name: '募集一覧' });
     const item = (
       await within(section).findByRole('link', { name: '木曜夜のミニゲーム会' })
     ).closest('li');
     if (!item) throw new Error('募集がありません。');
     expect(item).toHaveTextContent('承認済み 6／6人・承認待ち 2人');
-    expect(within(item).getByRole('link', { name: '申請者を見る' })).toHaveAttribute(
+    expect(within(item).getByRole('link', { name: '応募者を見る' })).toHaveAttribute(
       'href',
       '/events/dev-b-full/applicants',
     );
@@ -996,11 +996,11 @@ describe('申請と募集', () => {
 });
 
 describe('過去の募集からの複製', () => {
-  it('申請と募集の「複製して作る」から、日時のほかの項目を入れて募集作成を開く', async () => {
+  it('募集と応募の「複製して作る」から、日時のほかの項目を入れて募集作成を開く', async () => {
     const user = userEvent.setup();
     renderApp('/activity', { userId: HOST });
 
-    const section = await screen.findByRole('region', { name: '主催する側' });
+    const section = await screen.findByRole('region', { name: '募集一覧' });
     const item = (
       await within(section).findByRole('link', { name: '木曜夜のミニゲーム会' })
     ).closest('li');
@@ -1101,14 +1101,14 @@ function asPc() {
   );
 }
 
-describe('申請者一覧（PC）', () => {
-  it('1024px以上では、申請者を表で示し、表の中で承認できる', async () => {
+describe('応募者一覧（PC）', () => {
+  it('1024px以上では、応募者を表で示し、表の中で承認できる', async () => {
     asPc();
     try {
       const user = userEvent.setup();
       renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
-      const table = await screen.findByRole('table', { name: '申請者' });
+      const table = await screen.findByRole('table', { name: '応募者' });
       expect(
         within(table)
           .getAllByRole('columnheader')
@@ -1119,7 +1119,7 @@ describe('申請者一覧（PC）', () => {
         '年代',
         '性別',
         '自己紹介',
-        '申請日時',
+        '応募日時',
         '状態',
         '操作',
       ]);
@@ -1159,7 +1159,7 @@ describe('通知一覧（SCR-012）', () => {
     expect(items.map((item) => within(item).getByText(/。$/).textContent)).toEqual([
       '参加が承認されました。',
       '募集が非表示になりました。',
-      '参加の申請は却下されました。',
+      '応募は却下されました。',
     ]);
     // 開いた時点の未読には印を残し、移動の数は消える
     expect(within(items[0] ?? document.body).getByText('未読')).toBeInTheDocument();
@@ -1190,19 +1190,19 @@ describe('通知一覧（SCR-012）', () => {
     ).toBeInTheDocument();
   });
 
-  it('申請すると主催者に届き、通知から申請者一覧へ移る', async () => {
+  it('応募すると主催者に届き、通知から応募者一覧へ移る', async () => {
     const user = userEvent.setup();
     const { switchUser } = renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
-    await user.click(await findFirstButton('参加を申請する'));
+    await user.click(await findFirstButton('応募する'));
 
     switchUser(HOST);
     const [nav] = await screen.findAllByRole('navigation', { name: '主な移動' });
     if (!nav) throw new Error('移動がありません。');
     await user.click(await within(nav).findByRole('link', { name: '通知（未読2件）' }));
-    await user.click(await screen.findByRole('link', { name: 'あおいさんが参加を申請しました。' }));
+    await user.click(await screen.findByRole('link', { name: 'あおいさんが応募しました。' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請者一覧' }),
+      await screen.findByRole('heading', { level: 1, name: '応募者一覧' }),
     ).toBeInTheDocument();
   });
 
@@ -1224,7 +1224,7 @@ describe('ログイン（SCR-001）', () => {
     await user.click(screen.getByRole('button', { name: 'ログイン' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請と募集' }),
+      await screen.findByRole('heading', { level: 1, name: '募集と応募' }),
     ).toBeInTheDocument();
   });
 
@@ -1388,7 +1388,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
     await user.click(screen.getByRole('button', { name: '保存する' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請と募集' }),
+      await screen.findByRole('heading', { level: 1, name: '募集と応募' }),
     ).toBeInTheDocument();
   });
 
@@ -1459,7 +1459,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
 });
 
 describe('サイクル1の流れ', () => {
-  it('作成 → 探す → 詳細 → 申請 → 承認 → 住所 を通せる', async () => {
+  it('作成 → 探す → 詳細 → 応募 → 承認 → 住所 を通せる', async () => {
     const user = userEvent.setup();
     const { switchUser } = renderApp('/events/new', { userId: HOST });
 
@@ -1469,30 +1469,30 @@ describe('サイクル1の流れ', () => {
     await confirmAndPublish(user);
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
 
-    // 探す → 詳細 → 申請（利用者A）
+    // 探す → 詳細 → 応募（利用者A）
     switchUser('dev-user-a');
     const [home] = screen.getAllByRole('link', { name: 'ホーム' });
     if (!home) throw new Error('ホームへの移動がありません。');
     await user.click(home);
     await user.click(await screen.findByRole('link', { name: /日曜の練習会/ }));
     await user.click(
-      (await screen.findAllByRole('button', { name: '参加を申請する' }))[0] as HTMLElement,
+      (await screen.findAllByRole('button', { name: '応募する' }))[0] as HTMLElement,
     );
-    expect(await screen.findByText('参加を申請しました。')).toBeInTheDocument();
+    expect(await screen.findByText('応募しました。')).toBeInTheDocument();
     expect(screen.queryByText('ダミー住所Q（架空）')).not.toBeInTheDocument();
 
     // 承認（利用者B）
     switchUser(HOST);
     await user.click(
-      (await screen.findAllByRole('link', { name: '申請者を見る' }))[0] as HTMLElement,
+      (await screen.findAllByRole('link', { name: '応募者を見る' }))[0] as HTMLElement,
     );
     await user.click(await screen.findByRole('button', { name: 'あおいさんを承認する' }));
     expect(await screen.findByText('あおいさんの参加を承認しました。')).toBeInTheDocument();
 
     // 住所（利用者A）
     switchUser('dev-user-a');
-    // 利用者Aには申請者一覧を見せない。そこから募集詳細へ移る
-    await screen.findByRole('heading', { level: 1, name: '申請者一覧を表示できません' });
+    // 利用者Aには応募者一覧を見せない。そこから募集詳細へ移る
+    await screen.findByRole('heading', { level: 1, name: '応募者一覧を表示できません' });
     await user.click(screen.getByRole('link', { name: '募集詳細へ' }));
     expect(await screen.findByText('ダミー住所Q（架空）')).toBeInTheDocument();
   });
@@ -1530,16 +1530,16 @@ describe('指摘の不具合', () => {
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
   });
 
-  it('2. 申請と募集から開いた募集詳細は、申請と募集に戻る', async () => {
+  it('2. 募集と応募から開いた募集詳細は、募集と応募に戻る', async () => {
     const user = userEvent.setup();
     renderApp('/activity', { userId: HOST });
 
-    const section = await screen.findByRole('region', { name: '主催する側' });
+    const section = await screen.findByRole('region', { name: '募集一覧' });
     await user.click(await within(section).findByRole('link', { name: '木曜夜のミニゲーム会' }));
-    await user.click(await screen.findByRole('button', { name: '申請と募集に戻る' }));
+    await user.click(await screen.findByRole('button', { name: '募集と応募に戻る' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請と募集' }),
+      await screen.findByRole('heading', { level: 1, name: '募集と応募' }),
     ).toBeInTheDocument();
   });
 
@@ -1554,22 +1554,22 @@ describe('指摘の不具合', () => {
     expect(screen.queryByRole('button', { name: /に戻る$/ })).not.toBeInTheDocument();
   });
 
-  it('3. 申請者一覧から開いたプロフィールに、申請者一覧へ戻るボタンがある', async () => {
+  it('3. 応募者一覧から開いたプロフィールに、応募者一覧へ戻るボタンがある', async () => {
     const user = userEvent.setup();
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await user.click(await screen.findByRole('link', { name: 'りく' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'りく' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '申請者一覧に戻る' }));
+    await user.click(screen.getByRole('button', { name: '応募者一覧に戻る' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: '申請者一覧' }),
+      await screen.findByRole('heading', { level: 1, name: '応募者一覧' }),
     ).toBeInTheDocument();
   });
 });
 
 describe('年代・性別（ログインした人全員に公開）', () => {
-  it('主催者は、申請者一覧で申請者の年代と性別を見られる。未選択はそう示す', async () => {
+  it('主催者は、応募者一覧で応募者の年代と性別を見られる。未選択はそう示す', async () => {
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     const card = (await screen.findByRole('link', { name: 'りく' })).closest('li');
@@ -1671,7 +1671,7 @@ describe('募集の絞り込み（EVT-05）', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['すべて', '受付中', '満員']);
+    ).toEqual(['すべて', '募集中', '満員']);
     await user.selectOptions(select, '満員');
     await user.click(screen.getByRole('button', { name: 'この条件で探す' }));
 
@@ -1790,7 +1790,7 @@ describe('ヘッダーのニックネームと設定への入口', () => {
 });
 
 describe('主催者に質問する（SCR-006）', () => {
-  it('申請前でも質問を始められ、会話へ移る', async () => {
+  it('応募前でも質問を始められ、会話へ移る', async () => {
     const user = userEvent.setup();
     const { db } = renderApp('/events/dev-easy-morning', { userId: 'dev-user-a' });
 
@@ -1811,7 +1811,7 @@ describe('主催者に質問する（SCR-006）', () => {
 
     await user.click(await screen.findByRole('button', { name: '主催者に質問する' }));
 
-    expect(await screen.findByText('ありがとうございます。申請してみます。')).toBeInTheDocument();
+    expect(await screen.findByText('ありがとうございます。応募してみます。')).toBeInTheDocument();
     expect(db.conversations).toHaveLength(count);
   });
 
@@ -1824,7 +1824,7 @@ describe('主催者に質問する（SCR-006）', () => {
   it('主催者には、自分の募集で示さない', async () => {
     renderApp('/events/dev-beginner-afternoon', { userId: 'dev-user-b' });
 
-    await screen.findAllByRole('link', { name: '申請者を見る' });
+    await screen.findAllByRole('link', { name: '応募者を見る' });
     expect(screen.queryByRole('button', { name: /主催者に/ })).not.toBeInTheDocument();
   });
 
@@ -1845,7 +1845,7 @@ describe('主催者に質問する（SCR-006）', () => {
 });
 
 describe('主催者からの会話の開始（SCR-008）', () => {
-  it('承認待ちの申請者と会話を始め、会話へ移る', async () => {
+  it('承認待ちの応募者と会話を始め、会話へ移る', async () => {
     const user = userEvent.setup();
     const { db } = renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
@@ -2068,7 +2068,7 @@ describe('会話（SCR-011）', () => {
 });
 
 describe('通しの流れ', () => {
-  it('作成 → 探す → 詳細 → 申請 → 承認 → 住所 → 連絡', async () => {
+  it('作成 → 探す → 詳細 → 応募 → 承認 → 住所 → 連絡', async () => {
     const user = userEvent.setup();
     const { switchUser } = renderApp('/events/new', { userId: 'dev-user-b' });
     const nav = async () => {
@@ -2083,24 +2083,24 @@ describe('通しの流れ', () => {
     await confirmAndPublish(user);
     await screen.findByRole('heading', { level: 1, name: '日曜の練習会' });
 
-    // 探す → 詳細 → 申請（参加者：あおい）
+    // 探す → 詳細 → 応募（参加者：あおい）
     switchUser('dev-user-a');
     await user.click(within(await nav()).getByRole('link', { name: 'ホーム' }));
     await user.click(await screen.findByRole('link', { name: /日曜の練習会/ }));
     await screen.findByRole('heading', { level: 1, name: '日曜の練習会' });
     expect(screen.queryByText('ダミー住所Q（架空）')).not.toBeInTheDocument();
-    await user.click((await screen.findAllByRole('button', { name: '参加を申請する' }))[0]!);
+    await user.click((await screen.findAllByRole('button', { name: '応募する' }))[0]!);
     expect((await screen.findAllByText('承認待ち')).length).toBeGreaterThan(0);
 
     // 承認（主催者）
     switchUser('dev-user-b');
-    await user.click((await screen.findAllByRole('link', { name: '申請者を見る' }))[0]!);
+    await user.click((await screen.findAllByRole('link', { name: '応募者を見る' }))[0]!);
     await user.click(await screen.findByRole('button', { name: 'あおいさんを承認する' }));
     expect(await findToast()).toHaveTextContent('あおいさんの参加を承認しました。');
 
     // 住所 → 連絡（参加者）
     switchUser('dev-user-a');
-    await user.click(within(await nav()).getByRole('link', { name: '申請と募集' }));
+    await user.click(within(await nav()).getByRole('link', { name: '募集と応募' }));
     await user.click(await screen.findByRole('link', { name: /日曜の練習会/ }));
     expect(await screen.findByText('ダミー住所Q（架空）')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '主催者に連絡する' }));
@@ -2199,7 +2199,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
     const confirm = screen.getByRole('group', { name: 'ブロックの確認' });
     expect(confirm).toHaveTextContent('相手に、ブロックしたことは知らされません。');
     expect(confirm).toHaveTextContent(
-      'すでにある申請・参加と、これまでの会話は、そのまま残ります。',
+      'すでにある応募・参加と、これまでの会話は、そのまま残ります。',
     );
     await user.click(within(confirm).getByRole('button', { name: 'ブロックする' }));
 
@@ -2270,7 +2270,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
     // 会話の中では解除しない（解除は相手のプロフィール、M-12）
     expect(screen.queryByRole('button', { name: 'ブロックを解除する' })).not.toBeInTheDocument();
     // これまでの会話は読める
-    expect(screen.getByText('ありがとうございます。申請してみます。')).toBeInTheDocument();
+    expect(screen.getByText('ありがとうございます。応募してみます。')).toBeInTheDocument();
     expect(db.blocks).toHaveLength(1);
   });
 
@@ -2286,14 +2286,14 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
     expect(screen.getByLabelText('メッセージ')).toHaveValue('こんにちは');
   });
 
-  it('ブロックされた側が申請すると、「申請できません」とだけ示す', async () => {
+  it('ブロックされた側が応募すると、「応募できません」とだけ示す', async () => {
     const user = userEvent.setup();
     const { db } = renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
     db.blocks.push({ blockerId: HOST, blockedId: 'dev-user-a', createdAt: new Date() });
 
-    await user.click(await findFirstButton('参加を申請する'));
+    await user.click(await findFirstButton('応募する'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^申請できません$/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^応募できません$/);
   });
 
   it('ブロックの間は、新しく質問を始められず、「送信できません」とだけ示す', async () => {

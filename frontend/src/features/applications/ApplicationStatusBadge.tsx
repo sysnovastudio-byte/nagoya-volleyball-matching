@@ -3,7 +3,7 @@ import type { EventState } from '../events/types';
 import { APPLICATION_STATUS_LABELS } from './format';
 import type { ApplicationStatus } from './types';
 
-/** 申請の状態の色（docs/11の5-2「状態の色」）。同じ種類の状態どうしで色が似ないようにする。 */
+/** 応募の状態の色（docs/11の5-2「状態の色」）。同じ種類の状態どうしで色が似ないようにする。 */
 export const APPLICATION_STATUS_TONES: Record<ApplicationStatus, BadgeTone> = {
   pending: 'accentTint',
   approved: 'success',
@@ -13,7 +13,7 @@ export const APPLICATION_STATUS_TONES: Record<ApplicationStatus, BadgeTone> = {
   retracted: 'outline',
 };
 
-/** 承認されないまま受付が終わった申請の色。 */
+/** 承認されないまま受付が終わった応募の色。 */
 export const CLOSED_PENDING_TONE: BadgeTone = 'dark';
 
 /** 開始後・中止の後に残った承認待ちか。「受付終了」と示す（docs/10の5-3）。 */

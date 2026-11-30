@@ -5,13 +5,13 @@ import type { PublicProfile } from '../profiles/types';
  * 非表示の取り消し（event_unhidden）を作らない（M-02・M-08、2026-11-26）。
  */
 export type NotificationType =
-  /** 参加申請（NTF-01）。主催者へ */
+  /** 応募（NTF-01）。主催者へ */
   | 'application_received'
   /** キャンセル（NTF-02）。主催者へ */
   | 'participation_cancelled'
   /** 承認の取り消し（NTF-03）。参加者へ */
   | 'approval_revoked'
-  /** 承認・却下（CND-04）。申請者へ */
+  /** 承認・却下（CND-04）。応募者へ */
   | 'application_approved'
   | 'application_rejected'
   /** 中止（NTF-04）。承認待ち・承認済みの人へ */
@@ -33,8 +33,8 @@ export interface NotificationItem {
   type: NotificationType;
   event: NotificationEvent;
   /**
-   * 申請した人・キャンセルした人。主催者への通知（参加申請・キャンセル）だけに入れ、ほかは null。
-   * 主催者は申請者一覧で同じ人を見られるため、新しく見せる情報はない
+   * 応募した人・キャンセルした人。主催者への通知（応募・キャンセル）だけに入れ、ほかは null。
+   * 主催者は応募者一覧で同じ人を見られるため、新しく見せる情報はない
    */
   applicant: PublicProfile | null;
   createdAt: string;

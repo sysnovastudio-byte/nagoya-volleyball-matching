@@ -11,7 +11,7 @@ export interface RateLimit {
 /**
  * チャットと通報の回数の上限（docs/11の3-1・4-5）。「1日」は直近24時間（DB-05）。
  * 本番ではDB関数が強制する（docs/06の5-6・5-10・14-2）。画面は案内の文に数値を使う。
- * 募集の作成・参加申請の上限は、それぞれ EVENT_LIMITS・APPLICATION_LIMITS にある。
+ * 募集の作成・応募の上限は、それぞれ EVENT_LIMITS・APPLICATION_LIMITS にある。
  * ブロックの上限は公開後（M-13）のため、ここに置かない。
  */
 export const RATE_LIMITS = {

@@ -229,7 +229,7 @@ describe('募集の詳細', () => {
     expect(event?.hostSummary).toEqual({ approvedCount: 9, pendingCount: 3 });
   });
 
-  it('見ている人の申請の状態を返す', async () => {
+  it('見ている人の応募の状態を返す', async () => {
     const { repository } = setup({ userId: 'dev-user-a' });
 
     expect((await repository.getEvent('dev-family-morning'))?.myApplication?.status).toBe(
@@ -242,7 +242,7 @@ describe('募集の詳細', () => {
     expect((await repository.getEvent(HOSTED_EVENT))?.myApplication).toBeNull();
   });
 
-  it('終了した募集は、申請したことがある人と主催者には見せる（DB-08）', async () => {
+  it('終了した募集は、応募したことがある人と主催者には見せる（DB-08）', async () => {
     expect((await setup({ userId: 'dev-user-a' }).repository.getEvent('dev-ended'))?.state).toBe(
       'ended',
     );
@@ -252,7 +252,7 @@ describe('募集の詳細', () => {
     expect(await setup({ userId: HOST_ID }).repository.getEvent('dev-ended')).toBeNull();
   });
 
-  it('非表示の募集は、主催者と申請した人にも詳細を返さない', async () => {
+  it('非表示の募集は、主催者と応募した人にも詳細を返さない', async () => {
     expect(await setup({ userId: 'dev-user-a' }).repository.getEvent('dev-hidden')).toBeNull();
     expect(await setup({ userId: HOST_ID }).repository.getEvent('dev-b-hidden')).toBeNull();
   });
@@ -440,7 +440,7 @@ describe('主催した募集', () => {
 });
 
 describe('募集の中止（CND-03）', () => {
-  it('主催者が中止すると、承認待ち・承認済みの人へ1件ずつ通知し、申請の状態は変えない', async () => {
+  it('主催者が中止すると、承認待ち・承認済みの人へ1件ずつ通知し、応募の状態は変えない', async () => {
     const { db, repository } = setup({ userId: HOST_ID });
     const applications = db.applications.filter((item) => item.eventId === HOSTED_EVENT);
     const statuses = applications.map((item) => item.status);
@@ -470,7 +470,7 @@ describe('募集の中止（CND-03）', () => {
     const approved = db.applications.find(
       (item) => item.eventId === HOSTED_EVENT && item.status === 'approved',
     );
-    if (!approved) throw new Error('承認済みの申請がありません。');
+    if (!approved) throw new Error('承認済みの応募がありません。');
     await repository.cancelEvent(HOSTED_EVENT);
 
     session.setUserId(approved.userId);

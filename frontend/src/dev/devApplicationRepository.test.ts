@@ -23,18 +23,18 @@ function setup(userId: string | null = 'dev-user-a') {
   };
 }
 
-/** 主催者として、申請者一覧を取り出す。 */
+/** 主催者として、応募者一覧を取り出す。 */
 async function applicantsOf(
   applications: ReturnType<typeof setup>['applications'],
   eventId: string,
 ) {
   const result = await applications.listApplicants(eventId);
-  if (result.status !== 'ready') throw new Error(`申請者一覧を取得できません：${result.status}`);
+  if (result.status !== 'ready') throw new Error(`応募者一覧を取得できません：${result.status}`);
   return result.list;
 }
 
-describe('参加の申請', () => {
-  it('申請できる。申請は承認待ちになり、定員には数えない', async () => {
+describe('応募', () => {
+  it('応募できる。応募は承認待ちになり、定員には数えない', async () => {
     const { applications, events } = setup();
 
     expect(await applications.applyToEvent(HOSTED_EVENT)).toEqual({ status: 'applied' });
@@ -44,7 +44,7 @@ describe('参加の申請', () => {
     expect(event?.remaining).toBe(3);
   });
 
-  it('重複して申請できない', async () => {
+  it('重複して応募できない', async () => {
     const { applications, db } = setup();
     await applications.applyToEvent(HOSTED_EVENT);
 
@@ -70,7 +70,7 @@ describe('参加の申請', () => {
     ).toHaveLength(1);
   });
 
-  it('主催者は自分の募集に申請できない', async () => {
+  it('主催者は自分の募集に応募できない', async () => {
     const { applications } = setup(HOST_ID);
 
     expect(await applications.applyToEvent(HOSTED_EVENT)).toEqual({
@@ -79,21 +79,21 @@ describe('参加の申請', () => {
     });
   });
 
-  it('承認済みの募集には、もう一度申請できない', async () => {
+  it('承認済みの募集には、もう一度応募できない', async () => {
     expect(await setup().applications.applyToEvent('dev-family-morning')).toEqual({
       status: 'rejected',
       reason: 'alreadyApplied',
     });
   });
 
-  it('却下された募集には、もう申請できない', async () => {
+  it('却下された募集には、もう応募できない', async () => {
     expect(await setup().applications.applyToEvent('dev-spike-practice')).toEqual({
       status: 'rejected',
       reason: 'notReapplicable',
     });
   });
 
-  it('満員の募集にも申請でき、承認待ちになる（2026-11-26 の決定）', async () => {
+  it('満員の募集にも応募でき、承認待ちになる（2026-11-26 の決定）', async () => {
     const { applications, db } = setup('dev-member-16');
 
     expect(await applications.applyToEvent('dev-easy-morning')).toEqual({ status: 'applied' });
@@ -109,8 +109,8 @@ describe('参加の申請', () => {
     ['中止', 'dev-cancelled', 'notAccepting'],
     ['非表示', 'dev-b-hidden', 'notFound'],
     ['存在しない', 'unknown', 'notFound'],
-  ])('%sの募集には申請できない', async (_, eventId, reason) => {
-    // 申請の記録がない人として確かめるため、別の利用者にする
+  ])('%sの募集には応募できない', async (_, eventId, reason) => {
+    // 応募の記録がない人として確かめるため、別の利用者にする
     const { applications } = setup('dev-member-16');
 
     expect(await applications.applyToEvent(eventId)).toEqual({ status: 'rejected', reason });
@@ -119,14 +119,14 @@ describe('参加の申請', () => {
   it.each([
     [null, 'notLoggedIn'],
     ['dev-user-no-profile', 'profileRequired'],
-  ])('%s は申請できない', async (userId, reason) => {
+  ])('%s は応募できない', async (userId, reason) => {
     expect(await setup(userId).applications.applyToEvent(HOSTED_EVENT)).toEqual({
       status: 'rejected',
       reason,
     });
   });
 
-  it('直近24時間の申請は、上限まで', async () => {
+  it('直近24時間の応募は、上限まで', async () => {
     const { applications, db } = setup();
     for (let i = 0; i < APPLICATION_LIMITS.dailyApplyLimit; i += 1) {
       db.applications.push({
@@ -162,7 +162,7 @@ describe('承認・却下', () => {
     const mine = list.applicants.find(
       (a) => !a.profile.isWithdrawn && a.profile.nickname === 'あおい',
     );
-    if (!mine) throw new Error('申請が見つかりません。');
+    if (!mine) throw new Error('応募が見つかりません。');
     expect(await applications.approveApplication(mine.applicationId)).toEqual({ status: 'done' });
 
     session.setUserId('dev-user-a');
@@ -281,7 +281,7 @@ describe('承認・却下', () => {
     expect((await applicantsOf(applications, HOSTED_EVENT)).event.approvedCount).toBe(12);
   });
 
-  it('同じ申請を2回承認・却下できない', async () => {
+  it('同じ応募を2回承認・却下できない', async () => {
     const { applications } = setup(HOST_ID);
     const [target] = (await applicantsOf(applications, HOSTED_EVENT)).applicants.filter(
       (a) => a.status === 'pending',
@@ -296,7 +296,7 @@ describe('承認・却下', () => {
     });
   });
 
-  it('開催が始まった募集の申請は、承認・却下できない', async () => {
+  it('開催が始まった募集の応募は、承認・却下できない', async () => {
     const { applications } = setup(HOST_ID);
     const list = await applicantsOf(applications, 'dev-ongoing');
     const [target] = list.applicants.filter((a) => a.status === 'pending');
@@ -329,8 +329,8 @@ describe('承認・却下', () => {
   });
 });
 
-describe('申請者一覧', () => {
-  it('主催者には、申請者のプロフィールの公開項目を返す', async () => {
+describe('応募者一覧', () => {
+  it('主催者には、応募者のプロフィールの公開項目を返す', async () => {
     const list = await applicantsOf(setup(HOST_ID).applications, HOSTED_EVENT);
 
     expect(list.event).toMatchObject({ capacity: 12, approvedCount: 9, canDecide: true });
@@ -351,7 +351,7 @@ describe('申請者一覧', () => {
   });
 
   it.each(['dev-user-a', 'dev-member-13'])(
-    '他人の募集の申請者一覧は見られない（%s）',
+    '他人の募集の応募者一覧は見られない（%s）',
     async (userId) => {
       expect(await setup(userId).applications.listApplicants(HOSTED_EVENT)).toEqual({
         status: 'forbidden',
@@ -380,7 +380,7 @@ describe('申請者一覧', () => {
   });
 });
 
-describe('自分の申請', () => {
+describe('自分の応募', () => {
   it('状態ごとに返し、非表示の募集は開催日時だけを返す', async () => {
     const participations = await setup().applications.getMyParticipations();
 
@@ -404,8 +404,8 @@ describe('自分の申請', () => {
   });
 });
 
-describe('申請者の年代・性別', () => {
-  it('申請者のプロフィールに、年代と性別を含めて返す。状態によらない', async () => {
+describe('応募者の年代・性別', () => {
+  it('応募者のプロフィールに、年代と性別を含めて返す。状態によらない', async () => {
     const { applications } = setup(HOST_ID);
     const list = await applicantsOf(applications, HOSTED_EVENT);
 
@@ -435,12 +435,12 @@ describe('申請者の年代・性別', () => {
 });
 
 describe('参加のキャンセル（APP-08）', () => {
-  /** 利用者Aの承認済みの申請（dev-family-morning）。 */
+  /** 利用者Aの承認済みの応募（dev-family-morning）。 */
   const approvedOf = (db: ReturnType<typeof setup>['db']) => {
     const application = db.applications.find(
       (item) => item.eventId === 'dev-family-morning' && item.userId === 'dev-user-a',
     );
-    if (!application) throw new Error('承認済みの申請がありません。');
+    if (!application) throw new Error('承認済みの応募がありません。');
     return application;
   };
 
@@ -470,12 +470,12 @@ describe('参加のキャンセル（APP-08）', () => {
     expect(db.notifications.filter((item) => item.participantId === application.id)).toEqual(sent);
   });
 
-  it('承認待ちの申請はキャンセルできない（取り下げを使う）', async () => {
+  it('承認待ちの応募はキャンセルできない（取り下げを使う）', async () => {
     const { db, applications } = setup();
     const pending = db.applications.find(
       (item) => item.eventId === 'dev-weekday-night' && item.userId === 'dev-user-a',
     );
-    if (!pending) throw new Error('承認待ちの申請がありません。');
+    if (!pending) throw new Error('承認待ちの応募がありません。');
 
     expect(await applications.cancelParticipation(pending.id)).toEqual({
       status: 'rejected',
@@ -483,7 +483,7 @@ describe('参加のキャンセル（APP-08）', () => {
     });
   });
 
-  it('他人の申請は、ない場合と同じに扱う', async () => {
+  it('他人の応募は、ない場合と同じに扱う', async () => {
     const { db, applications } = setup(HOST_ID);
 
     expect(await applications.cancelParticipation(approvedOf(db).id)).toEqual({
@@ -498,7 +498,7 @@ describe('参加のキャンセル（APP-08）', () => {
     const ongoing = db.applications.find(
       (item) => item.eventId === 'dev-ongoing' && item.userId === 'dev-user-a',
     );
-    if (!ongoing) throw new Error('開催中の申請がありません。');
+    if (!ongoing) throw new Error('開催中の応募がありません。');
 
     expect(await applications.cancelParticipation(ongoing.id)).toEqual({
       status: 'rejected',
@@ -507,12 +507,12 @@ describe('参加のキャンセル（APP-08）', () => {
   });
 });
 
-describe('申請の取り下げ（CND-10）', () => {
+describe('応募の取り下げ（CND-10）', () => {
   const pendingOf = (db: ReturnType<typeof setup>['db']) => {
     const application = db.applications.find(
       (item) => item.eventId === 'dev-weekday-night' && item.userId === 'dev-user-a',
     );
-    if (!application) throw new Error('承認待ちの申請がありません。');
+    if (!application) throw new Error('承認待ちの応募がありません。');
     return application;
   };
 
@@ -529,12 +529,12 @@ describe('申請の取り下げ（CND-10）', () => {
     expect(db.notifications).toHaveLength(before);
   });
 
-  it('承認済みの申請は取り下げられない（キャンセルを使う）', async () => {
+  it('承認済みの応募は取り下げられない（キャンセルを使う）', async () => {
     const { db, applications } = setup();
     const approved = db.applications.find(
       (item) => item.eventId === 'dev-family-morning' && item.userId === 'dev-user-a',
     );
-    if (!approved) throw new Error('承認済みの申請がありません。');
+    if (!approved) throw new Error('承認済みの応募がありません。');
 
     expect(await applications.retractApplication(approved.id)).toEqual({
       status: 'rejected',
@@ -542,7 +542,7 @@ describe('申請の取り下げ（CND-10）', () => {
     });
   });
 
-  it('他人の申請は取り下げられない', async () => {
+  it('他人の応募は取り下げられない', async () => {
     const { db, applications } = setup(HOST_ID);
 
     expect(await applications.retractApplication(pendingOf(db).id)).toEqual({
@@ -551,7 +551,7 @@ describe('申請の取り下げ（CND-10）', () => {
     });
   });
 
-  it('取り下げた申請は、主催者には承認・却下できない', async () => {
+  it('取り下げた応募は、主催者には承認・却下できない', async () => {
     const { db, session, applications } = setup();
     const application = pendingOf(db);
     await applications.retractApplication(application.id);
@@ -564,8 +564,8 @@ describe('申請の取り下げ（CND-10）', () => {
   });
 });
 
-describe('再申請（docs/11の2-2）', () => {
-  it('キャンセルの後は再申請でき、新しい申請になる。前の申請は残る', async () => {
+describe('再応募（docs/11の2-2）', () => {
+  it('キャンセルの後は再応募でき、新しい応募になる。前の応募は残る', async () => {
     const { db, applications, events } = setup();
     // 利用者Aは dev-easy-morning（満員）をキャンセルしている
     expect((await events.getEvent('dev-easy-morning'))?.myApplication).toMatchObject({
@@ -585,24 +585,24 @@ describe('再申請（docs/11の2-2）', () => {
     expect((await events.getEvent('dev-easy-morning'))?.myApplication?.status).toBe('pending');
   });
 
-  it('取り下げの後も再申請できる', async () => {
+  it('取り下げの後も再応募できる', async () => {
     const { db, applications } = setup();
     const pending = db.applications.find(
       (item) => item.eventId === 'dev-weekday-night' && item.userId === 'dev-user-a',
     );
-    if (!pending) throw new Error('承認待ちの申請がありません。');
+    if (!pending) throw new Error('承認待ちの応募がありません。');
     await applications.retractApplication(pending.id);
 
     expect(await applications.applyToEvent('dev-weekday-night')).toEqual({ status: 'applied' });
   });
 
-  it('同じ募集への申請は、合計3回まで', async () => {
+  it('同じ募集への応募は、合計3回まで', async () => {
     const { db, applications, events } = setup();
     const retractLatest = async () => {
       const latest = db.applications.findLast(
         (item) => item.eventId === 'dev-weekday-night' && item.userId === 'dev-user-a',
       );
-      if (!latest) throw new Error('申請がありません。');
+      if (!latest) throw new Error('応募がありません。');
       await applications.retractApplication(latest.id);
     };
 
@@ -622,7 +622,7 @@ describe('再申請（docs/11の2-2）', () => {
     });
   });
 
-  it('却下の後は再申請できない', async () => {
+  it('却下の後は再応募できない', async () => {
     const { applications, events } = setup();
 
     expect((await events.getEvent('dev-spike-practice'))?.myApplication?.canReapply).toBe(false);
@@ -632,7 +632,7 @@ describe('再申請（docs/11の2-2）', () => {
     });
   });
 
-  it('主催者の申請者一覧と、自分の申請には、最新の申請だけを示す', async () => {
+  it('主催者の応募者一覧と、自分の応募には、最新の応募だけを示す', async () => {
     const { session, applications } = setup();
     await applications.applyToEvent('dev-easy-morning');
 
@@ -652,12 +652,12 @@ describe('再申請（docs/11の2-2）', () => {
 });
 
 describe('承認の取り消し（APP-11）', () => {
-  /** 利用者Bが主催する募集の、承認済みの申請。 */
+  /** 利用者Bが主催する募集の、承認済みの応募。 */
   const approvedOf = (db: ReturnType<typeof setup>['db']) => {
     const application = db.applications.find(
       (item) => item.eventId === HOSTED_EVENT && item.status === 'approved',
     );
-    if (!application) throw new Error('承認済みの申請がありません。');
+    if (!application) throw new Error('承認済みの応募がありません。');
     return application;
   };
 
@@ -680,7 +680,7 @@ describe('承認の取り消し（APP-11）', () => {
     expect(sent.map((item) => [item.userId, item.type])).toEqual([
       [application.userId, 'approval_revoked'],
     ]);
-    // 参加者は住所を見られず、同じ募集に再申請できない
+    // 参加者は住所を見られず、同じ募集に再応募できない
     session.setUserId(application.userId);
     expect(await events.getLocation(HOSTED_EVENT)).toBeNull();
     expect((await events.getEvent(HOSTED_EVENT))?.myApplication).toMatchObject({
@@ -703,12 +703,12 @@ describe('承認の取り消し（APP-11）', () => {
     expect(application.status).toBe('approved');
   });
 
-  it('承認待ちの申請は取り消せない', async () => {
+  it('承認待ちの応募は取り消せない', async () => {
     const { db, applications } = setup(HOST_ID);
     const pending = db.applications.find(
       (item) => item.eventId === HOSTED_EVENT && item.status === 'pending',
     );
-    if (!pending) throw new Error('承認待ちの申請がありません。');
+    if (!pending) throw new Error('承認待ちの応募がありません。');
 
     expect(await applications.revokeApproval(pending.id, 'other')).toEqual({
       status: 'rejected',
@@ -743,9 +743,9 @@ describe('承認の取り消し（APP-11）', () => {
 
 describe('ブロックの影響（docs/11の3-1）', () => {
   it.each([
-    ['申請する人が主催者を', 'dev-user-a', HOST_ID],
-    ['主催者が申請する人を', HOST_ID, 'dev-user-a'],
-  ])('%sブロックしていると、新しく申請できない', async (_, blockerId, blockedId) => {
+    ['応募する人が主催者を', 'dev-user-a', HOST_ID],
+    ['主催者が応募する人を', HOST_ID, 'dev-user-a'],
+  ])('%sブロックしていると、新しく応募できない', async (_, blockerId, blockedId) => {
     const { db, applications } = setup();
     db.blocks.push({ blockerId, blockedId, createdAt: NOW });
     const count = db.applications.length;
@@ -759,7 +759,7 @@ describe('ブロックの影響（docs/11の3-1）', () => {
     expect(db.notifications.filter((item) => item.createdAt === NOW)).toEqual([]);
   });
 
-  it('解除すると、また申請できる', async () => {
+  it('解除すると、また応募できる', async () => {
     const { db, applications } = setup();
     db.blocks.push({ blockerId: HOST_ID, blockedId: 'dev-user-a', createdAt: NOW });
     expect((await applications.applyToEvent(HOSTED_EVENT)).status).toBe('rejected');
@@ -768,7 +768,7 @@ describe('ブロックの影響（docs/11の3-1）', () => {
     expect(await applications.applyToEvent(HOSTED_EVENT)).toEqual({ status: 'applied' });
   });
 
-  it('すでにある申請は変わらず、主催者は承認・却下・承認の取り消しができる', async () => {
+  it('すでにある応募は変わらず、主催者は承認・却下・承認の取り消しができる', async () => {
     const { db, session, applications } = setup();
     await applications.applyToEvent(HOSTED_EVENT);
     db.blocks.push({ blockerId: HOST_ID, blockedId: 'dev-user-a', createdAt: NOW });
@@ -778,14 +778,14 @@ describe('ブロックの影響（docs/11の3-1）', () => {
       (item) => item.profile.userId === 'dev-user-a',
     );
     expect(mine?.status).toBe('pending');
-    if (!mine) throw new Error('申請がありません。');
+    if (!mine) throw new Error('応募がありません。');
     expect(await applications.approveApplication(mine.applicationId)).toEqual({ status: 'done' });
     expect(await applications.revokeApproval(mine.applicationId, 'safety')).toEqual({
       status: 'done',
     });
   });
 
-  it('ほかの主催者の募集には、申請できる', async () => {
+  it('ほかの主催者の募集には、応募できる', async () => {
     const { db, applications } = setup();
     db.blocks.push({ blockerId: HOST_ID, blockedId: 'dev-user-a', createdAt: NOW });
 

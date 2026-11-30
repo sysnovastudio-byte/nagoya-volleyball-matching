@@ -47,6 +47,7 @@ import {
   toDateParts,
   wardLabel,
 } from './format';
+import { withDescriptionTemplate } from './descriptionTemplate';
 import { useEventRepository } from './repositoryContext';
 import type {
   CreateEventInput,
@@ -157,7 +158,7 @@ function CreateEventForm() {
   const dirty = isEventFormDirty(values);
   const [searchParams] = useSearchParams();
   const copyFromId = searchParams.get(COPY_FROM_PARAM);
-  // 申請と募集（SCR-009）の「複製して作る」から来た場合は、開いたときから読み込む
+  // 募集と応募（SCR-009）の「複製して作る」から来た場合は、開いたときから読み込む
   const [copy, setCopy] = useState<CopyStatus>(
     copyFromId ? { status: 'loading' } : { status: 'idle' },
   );
@@ -416,12 +417,7 @@ function CreateEventForm() {
           onSubmit={onSubmit}
           className="mt-6 flex flex-col gap-6"
         >
-          <FieldSection
-            id="public-fields"
-            title="全員に公開する項目"
-            badge={<Badge>全員に公開</Badge>}
-            tone="public"
-          >
+          <FieldSection id="public-fields" title="全員に公開する項目" tone="public">
             <FormField
               id="event-title"
               label="タイトル"
@@ -587,15 +583,29 @@ function CreateEventForm() {
               counter={{ value: values.description, max: EVENT_LIMITS.descriptionMax }}
             >
               {(control) => (
-                <textarea
-                  {...control}
-                  rows={6}
-                  value={values.description}
-                  onChange={(event) => {
-                    update('description', event.target.value);
-                  }}
-                  className={INPUT_CLASS}
-                />
+                <>
+                  <div>
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      onClick={() => {
+                        update('description', withDescriptionTemplate(values.description));
+                        document.getElementById('event-description')?.focus();
+                      }}
+                    >
+                      テンプレートを入れる
+                    </Button>
+                  </div>
+                  <textarea
+                    {...control}
+                    rows={6}
+                    value={values.description}
+                    onChange={(event) => {
+                      update('description', event.target.value);
+                    }}
+                    className={INPUT_CLASS}
+                  />
+                </>
               )}
             </FormField>
 
@@ -740,15 +750,10 @@ function PublishConfirm({ input, headingRef, submitting, actions }: PublishConfi
       </p>
 
       <div className="flex flex-col gap-6">
-        <FieldSection
-          id="confirm-public"
-          title="全員に公開する項目"
-          badge={<Badge>全員に公開</Badge>}
-          tone="public"
-        >
+        <FieldSection id="confirm-public" title="全員に公開する項目" tone="public">
           <dl className="flex flex-col gap-3">
             <ConfirmItem term="タイトル">{input.title}</ConfirmItem>
-            <ConfirmItem term="日時">
+            <ConfirmItem term="開催日時">
               {formatDateTimeRange(input.startsAt, input.endsAt)}
             </ConfirmItem>
             <ConfirmItem term="開催地">{areaLabel(input.area)}</ConfirmItem>
@@ -880,7 +885,7 @@ function CopyFromEvent({ initialEventId, loading, dirty, onCopy }: CopyFromEvent
 interface FieldSectionProps {
   id: string;
   title: string;
-  badge: ReactNode;
+  badge?: ReactNode;
   tone: 'public' | 'private';
   children: ReactNode;
 }
@@ -990,7 +995,7 @@ function ScheduleField({ values, errors, nextDay, onChange }: ScheduleFieldProps
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 flex flex-wrap items-center gap-2 font-bold">
-        日時
+        開催日時
         <RequiredMark required />
       </legend>
       <label className="flex flex-col gap-1">

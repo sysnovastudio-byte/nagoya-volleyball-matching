@@ -63,7 +63,7 @@ export function createDevReportRepository({
         const record = db.events.find((event) => event.id === targetId);
         if (!record || record.hostId === userId) return undefined;
         const state = devEventState(db, record, now());
-        // 見られる募集だけ（getEvent と同じ）。非表示は見られない。終了・中止は申請したことがある人だけ
+        // 見られる募集だけ（getEvent と同じ）。非表示は見られない。終了・中止は応募したことがある人だけ
         const applied = db.applications.some(
           (item) => item.eventId === record.id && item.userId === userId,
         );

@@ -21,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** 作成から90日で削除する（DB-02）。本番では定期的に削除し、開発では返さないことで代える */
 const RETENTION_MS = 90 * DAY_MS;
 
-/** 主催者が受け取る、申請した人を示す種類。 */
+/** 主催者が受け取る、応募した人を示す種類。 */
 const WITH_APPLICANT: readonly NotificationType[] = [
   'application_received',
   'participation_cancelled',

@@ -177,7 +177,7 @@ function ProfileForm({ initial, isFirstTime, laterPath, onSaved }: ProfileFormPr
       <h1 className="mb-2 text-2xl font-bold">{title}</h1>
       {isFirstTime && (
         <p className="mb-2">
-          募集への申請や募集の作成には、ニックネームと経験レベルの登録が必要です。
+          募集への応募や募集の作成には、ニックネームと経験レベルの登録が必要です。
         </p>
       )}
       <p className="mb-4 text-muted">

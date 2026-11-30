@@ -75,7 +75,7 @@ describe('募集一覧', () => {
     const link = await screen.findByRole('link', { name: EVENT.title });
     const card = link.closest('article');
     if (!card) throw new Error('募集のカードがありません。');
-    expect(within(card).getByText('受付中')).toBeInTheDocument();
+    expect(within(card).getByText('募集中')).toBeInTheDocument();
     expect(within(card).getByText('残り3／12人')).toBeInTheDocument();
 
     await user.click(link);
@@ -140,7 +140,7 @@ describe('募集一覧', () => {
     const openCard = (await screen.findByRole('link', { name: EVENT.title })).closest('article');
     const fullCard = screen.getByRole('link', { name: full.title }).closest('article');
     if (!openCard || !fullCard) throw new Error('募集のカードがありません');
-    expect(within(openCard).getByText('受付中')).toBeInTheDocument();
+    expect(within(openCard).getByText('募集中')).toBeInTheDocument();
     expect(within(openCard).getByText('残り3／12人')).toBeInTheDocument();
     expect(within(fullCard).getByText('満員')).toBeInTheDocument();
     expect(within(fullCard).getByText('満員（募集12人）')).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe('募集詳細（未ログイン）', () => {
   it('受付中は、ログインと新規登録へ移動できる。ログイン後の戻り先を付ける', async () => {
     renderApp('/events/event-1');
 
-    const links = await screen.findAllByRole('link', { name: 'ログインして申請する' });
+    const links = await screen.findAllByRole('link', { name: 'ログインして応募する' });
     for (const link of links) {
       expect(link).toHaveAttribute('href', '/login?next=%2Fevents%2Fevent-1');
     }
@@ -183,33 +183,33 @@ describe('募集詳細（未ログイン）', () => {
     renderApp('/events/event-1', createRepository({ getLocation }));
 
     await screen.findByRole('heading', { level: 1, name: EVENT.title });
-    expect(screen.queryByRole('link', { name: '申請者を見る' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '応募者を見る' })).not.toBeInTheDocument();
     expect(getLocation).not.toHaveBeenCalled();
   });
 
   it.each([
     ['closed', '受付は終了しました。'],
-    ['ongoing', '開催中のため、申請できません。'],
-  ] as const)('%s では申請の操作を出さず、理由を示す', async (state, reason) => {
+    ['ongoing', '開催中のため、応募できません。'],
+  ] as const)('%s では応募の操作を出さず、理由を示す', async (state, reason) => {
     renderApp(
       '/events/event-1',
       createRepository({ getEvent: () => Promise.resolve({ ...EVENT, state }) }),
     );
 
     expect((await screen.findAllByText(reason)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: 'ログインして申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'ログインして応募する' })).not.toBeInTheDocument();
   });
 
-  it('満員でも、主催者が判断することを添えて申請の操作を出す', async () => {
+  it('満員でも、主催者が判断することを添えて応募の操作を出す', async () => {
     renderApp(
       '/events/event-1',
       createRepository({ getEvent: () => Promise.resolve({ ...EVENT, state: 'full' }) }),
     );
 
     expect(
-      (await screen.findAllByText('満員です。申請すると主催者が判断します。')).length,
+      (await screen.findAllByText('満員です。応募すると主催者が判断します。')).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: 'ログインして申請する' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'ログインして応募する' }).length).toBeGreaterThan(0);
   });
 
   it('見られない募集は、ページがない場合と同じ表示にする', async () => {

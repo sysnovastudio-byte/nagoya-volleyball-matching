@@ -87,8 +87,8 @@ export interface ConversationRepository {
   /** 募集の主催者との会話を始める。すでにある場合は、その会話を返す。 */
   startConversation(eventId: string): Promise<StartConversationResult>;
   /**
-   * 主催者が、自分の募集の申請者との会話を始める（MSG-06）。すでにある場合は、その会話を返す。
-   * 相手の申請が承認待ち・承認済みで、送信できる期間内の場合だけ（docs/06の6-5の DB-10）
+   * 主催者が、自分の募集の応募者との会話を始める（MSG-06）。すでにある場合は、その会話を返す。
+   * 相手の応募が承認待ち・承認済みで、送信できる期間内の場合だけ（docs/06の6-5の DB-10）
    */
   startConversationWithApplicant(applicationId: string): Promise<StartConversationResult>;
   /** 自分が当事者の会話。新しく動いた順。未ログインは空を返す。 */

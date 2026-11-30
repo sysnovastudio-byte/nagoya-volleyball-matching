@@ -197,7 +197,7 @@ describe('送信', () => {
 });
 
 describe('会話の開始', () => {
-  it('申請前でも、開催開始までは質問を始められる', async () => {
+  it('応募前でも、開催開始までは質問を始められる', async () => {
     const { repository, db } = setup('dev-user-a');
 
     const result = await repository.startConversation('dev-easy-morning');
@@ -227,7 +227,7 @@ describe('会話の開始', () => {
     expect(db.conversations).toHaveLength(count + 1);
   });
 
-  it('開催開始後は、申請前の質問を始められない', async () => {
+  it('開催開始後は、応募前の質問を始められない', async () => {
     const { repository, db, setNow } = setup('dev-user-a');
     const record = db.events.find((event) => event.id === 'dev-easy-morning');
     if (!record) throw new Error('募集がありません。');
@@ -282,7 +282,7 @@ describe('主催者からの会話の開始（MSG-06）', () => {
   const HOST_ID = 'dev-user-b';
   const HOSTED_EVENT = 'dev-beginner-afternoon';
 
-  /** 利用者Bの募集の、指定した状態の申請。 */
+  /** 利用者Bの募集の、指定した状態の応募。 */
   const applicationOf = (
     db: ReturnType<typeof setup>['db'],
     eventId: string,
@@ -295,11 +295,11 @@ describe('主催者からの会話の開始（MSG-06）', () => {
         item.status === status &&
         (userId === undefined || item.userId === userId),
     );
-    if (!application) throw new Error(`${eventId} に ${status} の申請がありません。`);
+    if (!application) throw new Error(`${eventId} に ${status} の応募がありません。`);
     return application;
   };
 
-  it('承認待ちの申請者と始められ、メッセージがない間は主催者の一覧だけに出る', async () => {
+  it('承認待ちの応募者と始められ、メッセージがない間は主催者の一覧だけに出る', async () => {
     const { db, session, repository } = setup(HOST_ID);
     const application = applicationOf(db, HOSTED_EVENT, 'pending', 'dev-member-13');
 
@@ -358,7 +358,7 @@ describe('主催者からの会話の開始（MSG-06）', () => {
     });
   });
 
-  it('却下した申請者とは始められない', async () => {
+  it('却下した応募者とは始められない', async () => {
     const { db, repository } = setup(HOST_ID);
     const application = applicationOf(db, HOSTED_EVENT, 'rejected');
 
@@ -368,7 +368,7 @@ describe('主催者からの会話の開始（MSG-06）', () => {
     });
   });
 
-  it('他人の募集の申請者とは始められない', async () => {
+  it('他人の募集の応募者とは始められない', async () => {
     const { db, repository } = setup('dev-host-haru');
     const application = applicationOf(db, HOSTED_EVENT, 'pending');
 
@@ -390,7 +390,7 @@ describe('主催者からの会話の開始（MSG-06）', () => {
             conversation.eventId === 'dev-b-ended' && conversation.inquirerId === item.userId,
         ),
     );
-    if (!application) throw new Error('承認済みの申請がありません。');
+    if (!application) throw new Error('承認済みの応募がありません。');
 
     expect(await repository.startConversationWithApplicant(application.id)).toEqual({
       status: 'rejected',
@@ -468,12 +468,12 @@ describe('ブロックの影響（MSG-04、docs/11の3-1）', () => {
     expect((await repository.startConversation('dev-b-full')).status).toBe('opened');
   });
 
-  it('主催者からも、ブロックの間は申請者との会話を始められない', async () => {
+  it('主催者からも、ブロックの間は応募者との会話を始められない', async () => {
     const { db, repository } = setup(B);
     const application = db.applications.find(
       (item) => item.userId === 'dev-member-13' && item.eventId === 'dev-beginner-afternoon',
     );
-    if (!application) throw new Error('申請がありません。');
+    if (!application) throw new Error('応募がありません。');
     block(db, 'dev-member-13', B);
 
     expect(await repository.startConversationWithApplicant(application.id)).toEqual({
@@ -630,7 +630,7 @@ describe('新しい会話の回数の上限（SAFE-09）', () => {
     const application = db.applications.find(
       (item) => item.userId === 'dev-member-13' && item.eventId === 'dev-beginner-afternoon',
     );
-    if (!application) throw new Error('申請がありません。');
+    if (!application) throw new Error('応募がありません。');
 
     expect(await repository.startConversationWithApplicant(application.id)).toEqual({
       status: 'rejected',
