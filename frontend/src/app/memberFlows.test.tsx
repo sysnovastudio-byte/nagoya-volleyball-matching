@@ -1289,7 +1289,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
     for (const box of boxes) expect(box).not.toBeChecked();
     expect(screen.getByLabelText('20歳以上です')).not.toBeChecked();
     expect(screen.queryByText(/保護者/)).not.toBeInTheDocument();
-    expect(screen.getByText(/版：\s*仮-0/)).toBeInTheDocument();
+    expect(screen.getByText(/版：\s*2000-01-01/)).toBeInTheDocument();
   });
 
   it('1つ目は「読む」のリンクと「同意する」、リンクは新しいタブで仮の文章を開く', async () => {

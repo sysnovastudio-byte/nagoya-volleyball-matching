@@ -47,7 +47,7 @@ describe('開発用のログイン・登録・認証', () => {
     adultDeclared: true,
     agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
       document,
-      version: '仮-0',
+      version: '2000-01-01',
     })),
   };
 
@@ -66,7 +66,7 @@ describe('開発用のログイン・登録・認証', () => {
     expect(session.getUserId()).toBe('dev-user-a');
   });
 
-  it('登録すると、文書ごとの同意（仮-0）だけを記録し、メールアドレスとパスワードは残さない', async () => {
+  it('登録すると、文書ごとの同意（開発用の版）だけを記録し、メールアドレスとパスワードは残さない', async () => {
     const { db, session, repository } = setupWithDb();
 
     expect(await repository.signUp(SIGN_UP)).toEqual({ status: 'confirmationSent' });
@@ -79,9 +79,9 @@ describe('開発用のログイン・登録・認証', () => {
       profile: null,
     });
     expect(db.agreements.map(({ document, version }) => [document, version])).toEqual([
-      ['terms', '仮-0'],
-      ['privacy', '仮-0'],
-      ['message_review', '仮-0'],
+      ['terms', '2000-01-01'],
+      ['privacy', '2000-01-01'],
+      ['message_review', '2000-01-01'],
     ]);
     expect(JSON.stringify(db)).not.toContain('test@example.com');
     expect(JSON.stringify(db)).not.toContain('abcdefghij');
@@ -154,7 +154,7 @@ describe('2回目の新規登録', () => {
       adultDeclared: true,
       agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
         document,
-        version: '仮-0',
+        version: '2000-01-01',
       })),
     };
 

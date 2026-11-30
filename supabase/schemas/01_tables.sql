@@ -13,9 +13,13 @@
 -- 共通の決まり（docs/06 の4章の冒頭）：
 --   - 空白のみの判定：空白（全角を含む）・制御文字・ゼロ幅文字・表示方向を変える文字の
 --     ほかに、1文字以上あること。下の「空白のみ不可」の正規表現で判定する
---     （06は共通の IMMUTABLE な関数を使うとしている。関数を書く段階で置き換えるかは未決定）
---   - 文字数：char_length（コードポイントの数）で数える（06の4章）
---   - 改行を認めるのは、説明・持ち物・自己紹介・集合場所・メッセージ・補足だけ
+--     03_common.sql を作るときに共通の IMMUTABLE な関数へ置き換え、画面の判定と同じ文字の
+--     一覧にそろえる【2026-11-30 ユーザーの決定】
+--   - 文字数：char_length（コードポイントの数）で数える。画面も同じ数え方（06の4章）【2026-11-30 ユーザーの決定】
+--   - 改行を認めるのは、説明・持ち物・自己紹介・集合場所・メッセージ・補足・対応の記録だけ【2026-11-30 ユーザーの決定】
+--   - 外部キーの削除時の動作は既定（NO ACTION）。未認証アカウントの削除（5-15）を作る PR 9 で
+--     確かめる【2026-11-30 ユーザーの決定】
+--   - 初期値は 06 に定めがあるものだけ置く。ほかは関数が設定する（主キーの gen_random_uuid() を除く）【2026-11-30 ユーザーの決定】
 --   - 選択式の値：06の4-19 の値を CHECK にする
 --   - created_at・updated_at は DB 側で設定する（updated_at の更新はトリガーで行う。後のPR）
 --   - 変更しない列（主キー・created_at・当事者の外部キー・attempt_no・client_request_id・
@@ -86,8 +90,9 @@ create table private.user_agreements (
   document text not null
     constraint user_agreements_document_check
       check (document in ('terms', 'privacy', 'message_review')),
-  -- 文書の版。比べられる形にする（4-17。形式は未決定）
-  version text not null,
+  -- 文書の版。施行日の YYYY-MM-DD（4-17）【2026-11-30 ユーザーの決定】。仮の文章の間は開発用の日付
+  version text not null
+    constraint user_agreements_version_check check (version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
   agreed_at timestamptz not null default now(),
 
   constraint user_agreements_unique unique (user_id, document, version)
@@ -171,7 +176,7 @@ create table public.events (
       'atsuta', 'nakagawa', 'minato', 'minami', 'moriyama', 'midori', 'meito', 'tempaku'
     )),
   -- 対象レベル。1つ以上、決めた値だけ、重複不可（4-3、4-19）
-  -- 値は3種類のため、重複の禁止を要素の組み合わせで書く（06は共通の関数を使うとしている）
+  -- 値は3種類のため、重複の禁止を要素の組み合わせで書く。03_common.sql で共通の関数に置き換える【2026-11-30 ユーザーの決定】
   target_levels text[] not null
     constraint events_target_levels_check check (
       cardinality(target_levels) between 1 and 3
@@ -281,7 +286,7 @@ create table public.event_participants (
   attempt_no smallint not null
     constraint event_participants_attempt_no_check check (attempt_no between 1 and 3),
   -- 申請の状態（4-5）
-  -- 初期値は 06 に定めがないため置かない（関数が設定する）
+  -- 初期値は置かない（関数が設定する）【2026-11-30 ユーザーの決定】
   status text not null
     constraint event_participants_status_check check (
       status in ('pending', 'approved', 'rejected', 'cancelled', 'revoked', 'retracted')
@@ -514,7 +519,7 @@ create table private.reports (
   detail text
     constraint reports_detail_check check (char_length(detail) <= 500),
   -- open / in_progress / resolved / dismissed（4-10）
-  -- 初期値は 06 に定めがないため置かない（関数が設定する）
+  -- 初期値は置かない（関数が設定する）【2026-11-30 ユーザーの決定】
   status text not null
     constraint reports_status_check
       check (status in ('open', 'in_progress', 'resolved', 'dismissed')),
@@ -522,11 +527,11 @@ create table private.reports (
   snapshot jsonb not null,
   -- 控えの形式の版（4-10）
   snapshot_version smallint not null,
-  -- 最後に対応した管理者（4-10）
-  handled_by uuid,
+  -- 最後に対応した管理者。外部キー → users.id（4-10）【2026-11-30 ユーザーの決定】
+  handled_by uuid references public.users (id),
   -- 対応が終わった日時（4-10）
   handled_at timestamptz,
-  -- 対応の記録。500文字まで（4-10）
+  -- 対応の記録。500文字まで。改行可（4-10）【2026-11-30 ユーザーの決定】
   resolution_note text
     constraint reports_resolution_note_check check (char_length(resolution_note) <= 500),
   -- 通報の日時。回数を数える列のため clock_timestamp()（14-2）

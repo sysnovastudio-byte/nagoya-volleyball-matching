@@ -350,7 +350,7 @@ describe('利用規約（SCR-023）・プライバシーポリシー（SCR-024�
 
       expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
       expect(screen.getByRole('note')).toHaveTextContent(warning);
-      expect(screen.getByText('版').nextElementSibling).toHaveTextContent('仮-0');
+      expect(screen.getByText('版').nextElementSibling).toHaveTextContent('2000-01-01');
       expect(screen.getByText('施行日').nextElementSibling).toHaveTextContent('未定');
       expect(
         screen.getByRole('heading', { level: 2, name: '予定している内容（未確認）' }),
