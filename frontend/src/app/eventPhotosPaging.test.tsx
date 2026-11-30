@@ -259,7 +259,7 @@ describe('最初からある募集の写真（ダミー）', () => {
     expect(within(photos).getAllByRole('img')).toHaveLength(3);
   });
 
-  it('詳細では「チームの雰囲気」の見出しで、1枚ずつ前へ・次へで送る', async () => {
+  it('詳細では「チームの雰囲気」の見出しで、1枚ずつ前へ・次へで送り、端で反対側に戻る', async () => {
     const user = userEvent.setup();
     renderApp('/events/dev-beginner-afternoon');
     const section = await screen.findByRole('region', { name: 'チームの雰囲気' });
@@ -272,18 +272,29 @@ describe('最初からある募集の写真（ダミー）', () => {
         .querySelector('[aria-current="true"] img');
 
     expect(section).toHaveTextContent('1／3枚');
-    expect(prev).toBeDisabled();
+    expect(prev).toBeEnabled();
     expect(current()).toHaveAccessibleName('募集の写真（1枚目）');
 
-    await user.click(next);
-    await user.click(next);
+    // 最初の前は最後（無限ループ。2026-11-30 ユーザーの決定）
+    await user.click(prev);
     expect(section).toHaveTextContent('3／3枚');
-    expect(next).toBeDisabled();
     expect(current()).toHaveAccessibleName('募集の写真（3枚目）');
 
-    await user.click(prev);
+    // 最後の次は最初
+    await user.click(next);
+    expect(section).toHaveTextContent('1／3枚');
+    await user.click(next);
     expect(section).toHaveTextContent('2／3枚');
-    expect(prev).toBeEnabled();
+    expect(next).toBeEnabled();
+  });
+
+  it('端の写しは読み上げず、写真の数に数えない', async () => {
+    renderApp('/events/dev-beginner-afternoon');
+    const section = await screen.findByRole('region', { name: 'チームの雰囲気' });
+    const list = within(section).getByRole('list', { name: '写真' });
+    expect(list.querySelectorAll('li')).toHaveLength(5);
+    expect(list.querySelectorAll('li[aria-hidden="true"]')).toHaveLength(2);
+    expect(within(section).getAllByRole('img')).toHaveLength(3);
   });
 
   it('写真が1枚の募集では、前へ・次へを出さない', async () => {

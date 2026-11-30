@@ -211,3 +211,16 @@ describe('募集一覧のカードの項目（2026-11-30 ユーザーの決定�
     expect(capacity?.className).toContain('bg-main-tint');
   });
 });
+
+describe('募集詳細の上の白い枠（2026-11-30 ユーザーの決定）', () => {
+  it('説明・持ち物・サークルのホームページ・主催者を開催の情報の枠に入れ、写真はいちばん下に置く', async () => {
+    renderApp('/events/dev-beginner-afternoon');
+    const box = await screen.findByRole('complementary', { name: '開催の情報と申し込み' });
+    for (const title of ['説明', '持ち物', 'サークルのホームページ', '主催者']) {
+      expect(within(box).getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
+    }
+    const photos = screen.getByRole('region', { name: 'チームの雰囲気' });
+    expect(box.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(photos.parentElement?.lastElementChild).toBe(photos);
+  });
+});
