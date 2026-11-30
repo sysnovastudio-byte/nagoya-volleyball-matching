@@ -14,6 +14,14 @@ describe('サービス名とフッター（2026-11-30 ユーザーの決定）',
     });
   });
 
+  it('上部の帯のサービス名の左にロゴを置く。読み上げは「バレいこ」の1回だけ', async () => {
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: SERVICE_NAME });
+    const logo = within(link).getByRole('img', { name: SERVICE_NAME });
+    expect(logo).toHaveAttribute('src', '/logo.png');
+    expect(link.firstElementChild).toBe(logo);
+  });
+
   it('フッターに規約等へのリンクと著作権の表示を置く', async () => {
     renderApp('/');
     const footer = await screen.findByRole('contentinfo');

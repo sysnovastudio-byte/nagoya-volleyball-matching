@@ -29,9 +29,11 @@ export function PublicHeader({ mode }: PublicHeaderProps) {
       <div className="mx-auto flex min-h-15 max-w-288 items-center gap-2 px-4 py-2">
         <Link
           to="/"
-          className="flex min-h-11 grow items-center font-bold text-main-strong hover:underline"
+          className="flex min-h-11 grow items-center gap-2 font-bold text-main-strong hover:underline"
         >
-          {SERVICE_NAME}
+          {/* ロゴ（背景を透明にしたもの）。名前の読み上げは画像の代替テキストで1回だけにする */}
+          <img src="/logo.png" alt={SERVICE_NAME} width={33} height={32} className="h-8 w-auto" />
+          <span aria-hidden="true">{SERVICE_NAME}</span>
         </Link>
         {mode === 'guest' && (
           <nav aria-label="アカウント" className="flex shrink-0 items-center gap-1">
