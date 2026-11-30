@@ -92,7 +92,8 @@ export function EventListPage() {
               </Link>
             )}
             {!isPc && (
-              // 条件を選んでいるときは塗りの色にし、選んでいることが一目で分かるようにする
+              // 条件を選んでいるときは塗りの色だけで示し、数は出さない（2026-11-30 ユーザーの決定）。
+              // 読み上げには「選択中」と伝える
               <Button
                 variant={count > 0 ? 'primary' : 'secondary'}
                 size="small"
@@ -102,7 +103,8 @@ export function EventListPage() {
                   setPanelOpen((open) => !open);
                 }}
               >
-                {count > 0 ? `条件（${count}）` : '条件'}
+                条件
+                {count > 0 && <span className="sr-only">（選択中）</span>}
               </Button>
             )}
             {showCreateButton && (
