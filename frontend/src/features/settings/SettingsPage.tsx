@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { COPYRIGHT_YEAR, SERVICE_NAME } from '../../lib/serviceName';
 import { Link, Navigate } from 'react-router';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { Button, ButtonLink } from '../../components/ui/Button';
@@ -115,6 +116,12 @@ export function SettingsPage() {
             { to: '/privacy', label: 'プライバシーポリシー' },
           ]}
         />
+        {/* スマートフォンではフッターを出さないため、著作権の表示もここに置く（2026-11-30 ユーザーの決定） */}
+        <p className="text-sub">
+          <small className="text-base">
+            © {COPYRIGHT_YEAR} {SERVICE_NAME}
+          </small>
+        </p>
       </section>
       {/* 管理者でログインした場合だけ示す。画面を見せないだけで、権限は窓口が確かめる */}
       {session.viewer.role === 'admin' && (

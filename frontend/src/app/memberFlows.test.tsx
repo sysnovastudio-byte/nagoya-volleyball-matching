@@ -1723,7 +1723,7 @@ describe('募集の絞り込み（EVT-05）', () => {
     expect(await screen.findByText('条件：', { exact: false })).toHaveTextContent(
       '条件：名古屋市中村区',
     );
-    expect(screen.getByRole('button', { name: '条件（1）' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '条件（選択中）' })).toBeInTheDocument();
     const list = await screen.findAllByRole('article');
     expect(list).toHaveLength(2);
   });

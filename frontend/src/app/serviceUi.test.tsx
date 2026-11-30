@@ -27,6 +27,35 @@ describe('サービス名とフッター（2026-11-30 ユーザーの決定）',
     );
     expect(within(footer).getByText('© 2026 バレいこ')).toBeInTheDocument();
   });
+
+  it('下部の移動があるスマートフォンではフッターを出さず、PCでは出す', async () => {
+    renderApp('/', { userId: 'dev-user-a' });
+    const footer = await screen.findByRole('contentinfo', { hidden: true });
+    // lg より狭い幅では隠し、lg 以上で出す
+    expect(footer.className).toContain('hidden');
+    expect(footer.className).toContain('lg:block');
+  });
+
+  it('下部の移動がない未ログインでは、スマートフォンでもフッターを出す', async () => {
+    renderApp('/');
+    const footer = await screen.findByRole('contentinfo');
+    expect(footer.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
+  it('設定に、規約等へのリンクと著作権の表示を置く', async () => {
+    renderApp('/settings', { userId: 'dev-user-a' });
+    const section = (await screen.findByRole('heading', { name: '規約等' })).closest('section');
+    if (!section) throw new Error('規約等の区切りがない');
+    expect(within(section).getByRole('link', { name: /利用規約/ })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
+    expect(within(section).getByRole('link', { name: /プライバシーポリシー/ })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    expect(within(section).getByText('© 2026 バレいこ')).toBeInTheDocument();
+  });
 });
 
 describe('ホームの「募集を作る」', () => {
@@ -55,11 +84,47 @@ describe('ホームの「募集を作る」', () => {
 });
 
 describe('絞り込みの「条件」', () => {
-  it('条件を選んでいるときは、塗りの色で示す', async () => {
+  it('条件を選んでいるときは、数を出さず塗りの色だけで示す。読み上げには選択中と伝える', async () => {
     renderApp('/?status=open');
-    const button = await screen.findByRole('button', { name: '条件（1）' });
+    const button = await screen.findByRole('button', { name: '条件（選択中）' });
+    expect(button).toHaveTextContent(/^条件（選択中）$/);
+    expect(button.querySelector('.sr-only')).toHaveTextContent('（選択中）');
     expect(button.className).toContain('bg-main');
     expect(button.className).not.toContain('bg-surface');
+  });
+
+  it.each([
+    ['パネルの「条件をクリア」', 'panel'],
+    ['選んだ条件を「すべて」に戻して探す', 'unselect'],
+    ['一覧の上の「条件をクリア」', 'summary'],
+  ])('%sで外すと、元の見た目に戻る', async (_, how) => {
+    const user = userEvent.setup();
+    renderApp('/');
+    const initial = (await screen.findByRole('button', { name: '条件' })).className;
+
+    await user.click(screen.getByRole('button', { name: '条件' }));
+    await user.selectOptions(screen.getByLabelText('市町村'), '名古屋市');
+    await user.click(screen.getByRole('button', { name: 'この条件で探す' }));
+    const selected = await screen.findByRole('button', { name: '条件（選択中）' });
+    expect(selected.className).not.toBe(initial);
+
+    if (how === 'summary') {
+      await user.click(screen.getByRole('button', { name: '条件をクリア' }));
+    } else {
+      await user.click(selected);
+      if (how === 'panel') {
+        const panel = document.getElementById('event-filter');
+        if (!panel) throw new Error('条件のパネルがない');
+        await user.click(within(panel).getByRole('button', { name: '条件をクリア' }));
+      } else {
+        await user.selectOptions(screen.getByLabelText('市町村'), '愛知県のすべて');
+        await user.click(screen.getByRole('button', { name: 'この条件で探す' }));
+      }
+    }
+
+    const cleared = await screen.findByRole('button', { name: '条件' });
+    expect(cleared.className).toBe(initial);
+    expect(cleared).toHaveTextContent(/^条件$/);
   });
 });
 
@@ -86,5 +151,20 @@ describe('募集作成の説明のテンプレート', () => {
 
     await user.click(screen.getByRole('button', { name: 'テンプレートを入れる' }));
     expect(description).toHaveValue(`はじめに\n\n${DESCRIPTION_TEMPLATE}`);
+  });
+});
+
+describe('会話の入力欄と送信ボタン（2026-11-30 ユーザーの決定）', () => {
+  it('入力欄は1行で、送信ボタンと同じ44pxにそろえる', async () => {
+    renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
+    const input = await screen.findByLabelText('メッセージ');
+    const send = screen.getByRole('button', { name: '送信' });
+
+    expect(input).toHaveAttribute('rows', '1');
+    expect(input.className).toContain('min-h-11');
+    expect(input.className).not.toContain('min-h-12');
+    expect(send.className).toContain('min-h-11');
+    expect(send.className).not.toContain('min-h-13');
+    expect(input.closest('div')?.className).toContain('items-end');
   });
 });

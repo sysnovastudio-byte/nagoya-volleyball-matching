@@ -39,7 +39,8 @@ export function AppLayout() {
       <UnreadNotificationsProvider>
         {/* --member-nav-h：下部の移動の高さ。画面下に固定する操作は、この高さだけ上に置き、重ねない */}
         <div
-          className={`flex min-h-dvh flex-col ${
+          // 下部の移動の高さだけ、画面の下を空ける
+          className={`flex min-h-dvh flex-col pb-(--member-nav-h) ${
             isMember
               ? '[--member-nav-h:calc(4.5rem+env(safe-area-inset-bottom))] lg:[--member-nav-h:0px]'
               : '[--member-nav-h:0px]'
@@ -67,8 +68,8 @@ export function AppLayout() {
             <BackButton />
             <Outlet />
           </main>
-          {/* 下部の移動の高さは、フッターの下に空ける */}
-          <SiteFooter />
+          {/* 下部の移動があるスマートフォンでは、フッターを出さない（設定に置く） */}
+          <SiteFooter hideOnPhone={isMember} />
           {isMember && (
             <div className="fixed inset-x-0 bottom-0 z-20 h-(--member-nav-h) border-t border-line bg-surface pt-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
               <MemberNav placement="bottom" />

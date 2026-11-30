@@ -15,6 +15,12 @@ import { MESSAGE_MAX_LENGTH, REJECTED_MESSAGES, checkMessageBody } from './messa
 import { useConversationRepository } from './repositoryContext';
 import type { ConversationDetail, Message } from './types';
 
+/**
+ * メッセージの入力欄。ほかの入力欄（48px）より低い44px にし、送信ボタン（小、44px）とそろえる。
+ * 押せる範囲は44px以上（docs/11の5-1、2026-11-30 ユーザーの決定）。
+ */
+const MESSAGE_INPUT_CLASS = INPUT_CLASS.replace('min-h-12', 'min-h-11');
+
 interface ConversationViewProps {
   conversationId: string;
   /** 送信したとき・読んだときに、一覧の並びと「未読あり」を更新する */
@@ -386,11 +392,11 @@ function Composer({ conversationId, onSent }: ComposerProps) {
       <label htmlFor="message-body" className="sr-only">
         メッセージ
       </label>
-      {/* 送信ボタンは入力欄と同じ高さにそろえる */}
-      <div className="flex items-stretch gap-2">
+      {/* 入力欄と送信ボタンは同じ高さ（44px）にそろえる。入力欄を広げたときは、ボタンを下にそろえる */}
+      <div className="flex items-end gap-2">
         <textarea
           id="message-body"
-          rows={2}
+          rows={1}
           value={body}
           aria-describedby={`message-counter${error ? ' message-error' : ''}`}
           {...(error ? { 'aria-invalid': true } : {})}
@@ -399,10 +405,10 @@ function Composer({ conversationId, onSent }: ComposerProps) {
             // 内容を変えたら、別の送信として扱う
             requestId.current = newRequestId();
           }}
-          className={`${INPUT_CLASS} max-h-40 resize-y`}
+          className={`${MESSAGE_INPUT_CLASS} max-h-40 resize-y`}
         />
         <div className="flex shrink-0">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" size="small" disabled={busy}>
             {busy ? '送信中' : '送信'}
           </Button>
         </div>
