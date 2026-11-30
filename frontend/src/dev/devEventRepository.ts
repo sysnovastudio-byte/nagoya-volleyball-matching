@@ -228,19 +228,39 @@ export function createDevEventRepository({
       notifyEventCancelled(db, record, current);
       return Promise.resolve({ status: 'cancelled' });
     },
+    // 終わった募集（終了・中止）と、管理者が非表示にした募集だけ
+    hideMyEvent: (eventId) => {
+      const user = currentUser();
+      const record = db.events.find(
+        (item) => item.id === eventId && item.hostId === user?.id && !item.hiddenByHostAt,
+      );
+      if (!record) return Promise.resolve({ status: 'rejected', reason: 'notFound' });
+      const current = now();
+      const state = devEventState(db, record, current);
+      if (state !== 'ended' && state !== 'cancelled' && state !== 'hidden') {
+        return Promise.resolve({ status: 'rejected', reason: 'notHideable' });
+      }
+      record.hiddenByHostAt = current;
+      return Promise.resolve({ status: 'done' });
+    },
 
     getMyEvents: () => {
       const user = currentUser();
       if (!user) return Promise.resolve([]);
       const current = now();
       const events = db.events
-        .filter((record) => record.hostId === user.id)
+        .filter((record) => record.hostId === user.id && !record.hiddenByHostAt)
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
         .map((record): MyEvent => {
           const state = devEventState(db, record, current);
           // 非表示の募集は、開催日時だけを返す（docs/06の5-12）
           if (state === 'hidden') {
-            return { hidden: true, startsAt: record.startsAt, endsAt: record.endsAt };
+            return {
+              hidden: true,
+              id: record.id,
+              startsAt: record.startsAt,
+              endsAt: record.endsAt,
+            };
           }
           return {
             hidden: false,

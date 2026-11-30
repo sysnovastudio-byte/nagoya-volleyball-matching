@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { COPYRIGHT_YEAR, SERVICE_NAME } from '../../lib/serviceName';
 import { Link, Navigate } from 'react-router';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { Button, ButtonLink } from '../../components/ui/Button';
@@ -10,7 +9,7 @@ import { useSession } from '../auth/sessionContext';
 /** 設定の中の、ほかの画面への移動。押せる範囲は44px以上（docs/11の5-1）。 */
 function SettingsLinks({ links }: { links: readonly { to: string; label: string }[] }) {
   return (
-    <ul className="mb-3 flex flex-col divide-y divide-line border-y border-line">
+    <ul className="flex flex-col divide-y divide-line border-y border-line">
       {links.map((link) => (
         <li key={link.to}>
           <Link
@@ -61,7 +60,25 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-160 px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold">設定</h1>
+      {/* ログアウトは画面の右上に置く（2026-11-30 ユーザーの決定） */}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">設定</h1>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={status === 'signingOut'}
+          onClick={() => {
+            void signOut();
+          }}
+        >
+          {status === 'signingOut' ? 'ログアウトしています' : 'ログアウト'}
+        </Button>
+      </div>
+      {status === 'error' && (
+        <p role="alert" className="mb-4 font-bold text-danger">
+          ログアウトできませんでした。もう一度お試しください。
+        </p>
+      )}
       <section
         aria-labelledby="settings-account"
         className="rounded-2xl border border-line bg-surface p-4"
@@ -69,11 +86,6 @@ export function SettingsPage() {
         <h2 id="settings-account" className="mb-3 text-lg font-bold">
           アカウント
         </h2>
-        {status === 'error' && (
-          <p role="alert" className="mb-3 font-bold text-danger">
-            ログアウトできませんでした。もう一度お試しください。
-          </p>
-        )}
         {session.viewer.status === 'suspended' && (
           <p className="mb-3 text-sub">
             利用停止中です。停止や退会についてのお問い合わせは、
@@ -93,15 +105,6 @@ export function SettingsPage() {
               : []),
           ]}
         />
-        <Button
-          variant="secondary"
-          disabled={status === 'signingOut'}
-          onClick={() => {
-            void signOut();
-          }}
-        >
-          {status === 'signingOut' ? 'ログアウトしています' : 'ログアウト'}
-        </Button>
       </section>
       <section
         aria-labelledby="settings-legal"
@@ -116,12 +119,6 @@ export function SettingsPage() {
             { to: '/privacy', label: 'プライバシーポリシー' },
           ]}
         />
-        {/* スマートフォンではフッターを出さないため、著作権の表示もここに置く（2026-11-30 ユーザーの決定） */}
-        <p className="text-sub">
-          <small className="text-base">
-            © {COPYRIGHT_YEAR} {SERVICE_NAME}
-          </small>
-        </p>
       </section>
       {/* 管理者でログインした場合だけ示す。画面を見せないだけで、権限は窓口が確かめる */}
       {session.viewer.role === 'admin' && (

@@ -233,6 +233,9 @@ create table public.events (
   cancelled_at timestamptz,
   -- 管理者が非表示にした日時（4-3、14-3）
   hidden_at timestamptz,
+  -- 主催者が「募集一覧」から削除した日時（4-3）【2026-11-30 ユーザーの決定】。主催者の一覧から隠すだけ。
+  -- 終了・中止の判定は日時を使うため CHECK では書けず、関数（hide_my_event）で確かめる
+  hidden_by_host_at timestamptz,
   -- 作成の二重送信の防止（4-3）
   client_request_id uuid not null,
   -- 作成の日時。回数を数える列のため clock_timestamp()（14-2）

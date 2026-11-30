@@ -31,6 +31,8 @@ export interface DevEventRecord extends Omit<
   websiteUrl?: string | null;
   /** 写真。画面で作成したときだけ、画面の中のURLで持つ（ブラウザに保存しない） */
   photos?: EventPhoto[];
+  /** 主催者が「募集一覧」から削除した日時（2026-11-30 ユーザーの決定）。主催者の一覧から隠すだけ */
+  hiddenByHostAt?: Date | null;
 }
 
 /**
