@@ -459,8 +459,8 @@ function ApplicantName({ applicant }: { applicant: Applicant }) {
 }
 
 /**
- * 年代・性別（任意の項目）。ログインした人全員に公開する（2026-11-27の決定）。
- * 退会した人は「－」、未選択は「未選択」とする。
+ * 年代・性別。ログインした人全員に公開する（2026-11-27の決定）。年代は生年月日から計算したもの（2026-11-30の決定）。
+ * 退会した人は「－」、性別の未選択は「未選択」とする。
  */
 function OptionalItem({ applicant, item }: { applicant: Applicant; item: 'ageGroup' | 'gender' }) {
   const { profile } = applicant;

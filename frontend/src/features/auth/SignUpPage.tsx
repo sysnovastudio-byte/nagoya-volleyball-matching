@@ -2,9 +2,11 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS, RequiredMark } from '../../components/ui/FormField';
+import { birthYearOptions, daysInMonth } from '../profiles/ageGroup';
 import { AGREEMENT_VERSION, agreedDocuments, CONSENTS, type ConsentKey } from './agreements';
 import { AuthLayout, BotCheckSlot, DevNotice, FormError } from './AuthLayout';
 import {
+  birthdateOfForm,
   checkSignUpForm,
   EMPTY_SIGN_UP_FORM,
   PASSWORD_MIN_LENGTH,
@@ -20,7 +22,7 @@ import { useSession } from './sessionContext';
 const FIELD_ORDER: SignUpField[] = [
   'email',
   'password',
-  'adultDeclared',
+  'birthdate',
   'termsAndPrivacy',
   'messageReview',
 ];
@@ -31,6 +33,7 @@ function fieldId(field: SignUpField) {
 
 /**
  * SCR-002 新規登録（AUTH-01・CND-09）。送信すると SCR-003 へ移る。
+ * 生年月日は年・月・日のプルダウンで選び、20歳未満は登録できない。相手には年代だけを示す（2026-11-30の決定）。
  * Bot対策（SAFE-10）は、置き場所と「未接続」の表示だけ。規約等は仮の文章で、版は開発用の日付（agreements.ts）。
  */
 export function SignUpPage() {
@@ -43,6 +46,8 @@ function SignUpForm() {
   const repository = useAuthRepository();
   const navigate = useNavigate();
   const [values, setValues] = useState<SignUpFormValues>(EMPTY_SIGN_UP_FORM);
+  // 年の選択肢と年齢の判定に使う今日の日付。開いている間は変えない
+  const [now] = useState(() => new Date());
   const [errors, setErrors] = useState<SignUpFieldErrors>({});
   const [validated, setValidated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -51,19 +56,20 @@ function SignUpForm() {
   const update = (next: SignUpFormValues) => {
     setValues(next);
     // 一度送ろうとした後は、入力に合わせて誤りの表示を直す
-    if (validated) setErrors(checkSignUpForm(next));
+    if (validated) setErrors(checkSignUpForm(next, now));
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
     setSubmitError(null);
-    const found = checkSignUpForm(values);
+    const found = checkSignUpForm(values, now);
+    const birthdate = birthdateOfForm(values);
     setErrors(found);
     setValidated(true);
     const first = FIELD_ORDER.find((field) => found[field]);
-    if (first) {
-      document.getElementById(fieldId(first))?.focus();
+    if (first || birthdate === null) {
+      document.getElementById(fieldId(first ?? 'birthdate'))?.focus();
       return;
     }
     setSubmitting(true);
@@ -71,7 +77,7 @@ function SignUpForm() {
       const result = await repository.signUp({
         email: values.email.trim(),
         password: values.password,
-        adultDeclared: values.adultDeclared,
+        birthdate,
         agreements: agreedDocuments(values.agreements),
       });
       if (result.status === 'confirmationSent') {
@@ -162,23 +168,15 @@ function SignUpForm() {
           )}
         </FormField>
 
-        {/* 登録は20歳以上に限る（docs/11の7-1）。申告だけで、書類による確認はしない */}
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 flex flex-wrap items-center gap-2 font-bold">
-            年齢
-            <RequiredMark required />
-          </legend>
-          <CheckboxField
-            id={fieldId('adultDeclared')}
-            checked={values.adultDeclared}
-            error={errors.adultDeclared}
-            onChange={(checked) => {
-              update({ ...values, adultDeclared: checked });
-            }}
-          >
-            20歳以上です
-          </CheckboxField>
-        </fieldset>
+        {/* 登録は20歳以上に限る（docs/11の7-1）。書類による確認はしない */}
+        <BirthdateField
+          now={now}
+          values={values}
+          error={errors.birthdate}
+          onChange={(part) => {
+            update({ ...values, ...part });
+          }}
+        />
 
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-1 flex flex-wrap items-center gap-2 font-bold">
@@ -231,6 +229,117 @@ function SignUpForm() {
         </Link>
       </p>
     </AuthLayout>
+  );
+}
+
+type BirthdateParts = Pick<SignUpFormValues, 'birthYear' | 'birthMonth' | 'birthDay'>;
+
+interface BirthdateFieldProps {
+  now: Date;
+  values: BirthdateParts;
+  error: string | undefined;
+  onChange: (part: Partial<BirthdateParts>) => void;
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+const SELECT_CLASS = `${INPUT_CLASS} w-auto`;
+
+/** 生年月日の年・月・日のプルダウン。年と月に合わせて、日の選択肢を変える。 */
+function BirthdateField({ now, values, error, onChange }: BirthdateFieldProps) {
+  const id = fieldId('birthdate');
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = error ? `${errorId} ${hintId}` : hintId;
+  // 年が未選択のときは、うるう年として29日まで並べる
+  const year = values.birthYear === '' ? 2000 : Number(values.birthYear);
+  const dayCount = values.birthMonth === '' ? 31 : daysInMonth(year, Number(values.birthMonth));
+  const days = Array.from({ length: dayCount }, (_, index) => index + 1);
+  // 年・月を変えて、選んでいた日がなくなったら、日を未選択に戻す
+  const keepDay = (next: BirthdateParts) => {
+    if (next.birthDay === '' || next.birthMonth === '') return next;
+    const max = daysInMonth(
+      next.birthYear === '' ? 2000 : Number(next.birthYear),
+      Number(next.birthMonth),
+    );
+    return Number(next.birthDay) > max ? { ...next, birthDay: '' } : next;
+  };
+  const control = {
+    'aria-describedby': describedBy,
+    'aria-required': true,
+    ...(error ? { 'aria-invalid': true } : {}),
+  } as const;
+
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 flex flex-wrap items-center gap-2 font-bold">
+        生年月日
+        <RequiredMark required />
+      </legend>
+      <p id={hintId} className="text-muted">
+        20歳以上の方だけが登録できます。相手には20代・30代などの年代だけが表示されます。登録した後は変更できません。
+      </p>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <label className="flex items-center gap-1">
+          <select
+            id={id}
+            aria-label="生年月日の年"
+            {...control}
+            value={values.birthYear}
+            onChange={(event) => {
+              onChange(keepDay({ ...values, birthYear: event.target.value }));
+            }}
+            className={SELECT_CLASS}
+          >
+            <option value="">選ぶ</option>
+            {birthYearOptions(now).map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          年
+        </label>
+        <label className="flex items-center gap-1">
+          <select
+            aria-label="生年月日の月"
+            {...control}
+            value={values.birthMonth}
+            onChange={(event) => {
+              onChange(keepDay({ ...values, birthMonth: event.target.value }));
+            }}
+            className={SELECT_CLASS}
+          >
+            <option value="">選ぶ</option>
+            {MONTHS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          月
+        </label>
+        <label className="flex items-center gap-1">
+          <select
+            aria-label="生年月日の日"
+            {...control}
+            value={values.birthDay}
+            onChange={(event) => {
+              onChange({ birthDay: event.target.value });
+            }}
+            className={SELECT_CLASS}
+          >
+            <option value="">選ぶ</option>
+            {days.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          日
+        </label>
+      </div>
+      <FieldError id={errorId} message={error} />
+    </fieldset>
   );
 }
 

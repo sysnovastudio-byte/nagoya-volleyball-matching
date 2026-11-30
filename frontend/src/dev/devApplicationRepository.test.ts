@@ -426,6 +426,24 @@ describe('応募者の年代・性別', () => {
     ]);
   });
 
+  it('年代は生年月日から計算して返し、生年月日そのものは返さない', async () => {
+    const { db, session } = setup(HOST_ID);
+    const user = db.users.find((u) => u.id === 'dev-user-a');
+    if (!user) throw new Error('利用者Aがいない');
+    // 30歳の誕生日を迎えた日から、30代になる
+    user.birthdate = '1996-12-01';
+    const at = (date: string) =>
+      createDevProfileRepository({ db, session, now: () => new Date(`${date}T12:00:00+09:00`) });
+
+    expect(await at('2026-11-30').getProfiles(['dev-user-a'])).toEqual([
+      expect.objectContaining({ ageGroup: 'twenties' }),
+    ]);
+    const [profile] = await at('2026-12-01').getProfiles(['dev-user-a']);
+    expect(profile).toMatchObject({ ageGroup: 'thirties' });
+    const applicants = await applicantsOf(setup(HOST_ID).applications, HOSTED_EVENT);
+    expect(JSON.stringify([profile, applicants])).not.toMatch(/birth/i);
+  });
+
   it('未ログインには返さない', async () => {
     const { db } = setup(HOST_ID);
     const profiles = createDevProfileRepository({ db, session: createDevSession(null) });

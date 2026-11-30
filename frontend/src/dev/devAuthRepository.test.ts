@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDevAuthRepository } from './devAuthRepository';
 import { createDevDatabase } from './devDatabase';
+import { devBirthdateForAge } from './devUsers';
 import { createDevSession } from './devSession';
 
 function setup(userId: string | null) {
@@ -44,7 +45,7 @@ describe('開発用のログイン・登録・認証', () => {
   const SIGN_UP = {
     email: 'test@example.com',
     password: 'abcdefghij',
-    adultDeclared: true,
+    birthdate: '2000-06-15',
     agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
       document,
       version: '2000-01-01',
@@ -76,6 +77,7 @@ describe('開発用のログイン・登録・認証', () => {
       id: 'dev-registered-1',
       role: 'user',
       status: 'active',
+      birthdate: '2000-06-15',
       profile: null,
     });
     expect(db.agreements.map(({ document, version }) => [document, version])).toEqual([
@@ -92,7 +94,9 @@ describe('開発用のログイン・登録・認証', () => {
   it.each([
     ['通報時のメッセージ確認への同意がない', { agreements: SIGN_UP.agreements.slice(0, 2) }],
     ['プライバシーポリシーへの同意がない', { agreements: SIGN_UP.agreements.slice(0, 1) }],
-    ['「20歳以上です」の申告がない', { adultDeclared: false }],
+    ['生年月日がない', { birthdate: '' }],
+    ['20歳未満の', { birthdate: devBirthdateForAge(new Date(), 19) }],
+    ['ない日付の', { birthdate: '2001-02-29' }],
     ['パスワードが短い', { password: 'short' }],
   ])('%s登録は断る', async (_, override) => {
     const { db, repository } = setupWithDb();
@@ -151,7 +155,7 @@ describe('2回目の新規登録', () => {
     const input = {
       email: 'test@example.com',
       password: 'abcdefghij',
-      adultDeclared: true,
+      birthdate: '2000-06-15',
       agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
         document,
         version: '2000-01-01',

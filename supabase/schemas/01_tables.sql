@@ -1,5 +1,5 @@
 -- =====================================================================
--- 01_tables.sql：MVP（限定公開）の表（docs/06 の14-1 の13個。event_photos を加えた【2026-11-30 ユーザーの決定】）
+-- 01_tables.sql：MVP（限定公開）の表（docs/06 の14-1 の14個。event_photos と user_birthdates を加えた【2026-11-30 ユーザーの決定】）
 --
 -- 宣言的スキーマ（docs/13 の2-1）。このファイルを正とし、
 -- `supabase db schema declarative sync` で supabase/migrations/ に移行を作る。
@@ -47,8 +47,6 @@ create table public.users (
   status text not null default 'active'
     constraint users_status_check
       check (status in ('active', 'suspended', 'withdrawing', 'withdrawn')),
-  -- 「20歳以上です」と申告した日時。退会時に消す（4-1、11の7-1）
-  adult_declared_at timestamptz,
   -- 状態を最後に変えた日時（4-1）
   status_changed_at timestamptz not null default now(),
   -- 退会処理を始めた日時（4-1）
@@ -58,9 +56,6 @@ create table public.users (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
-  -- adult_declared_at は withdrawing・withdrawn 以外で必須（4-1）
-  constraint users_adult_declared_check
-    check (status in ('withdrawing', 'withdrawn') or adult_declared_at is not null),
   -- withdrawing・withdrawn のときだけ withdrawal_requested_at がある（4-1）
   constraint users_withdrawal_requested_check
     check ((status in ('withdrawing', 'withdrawn')) = (withdrawal_requested_at is not null)),
@@ -76,6 +71,27 @@ create table public.users (
 create index users_withdrawing_idx on public.users (status) where status = 'withdrawing';
 
 alter table public.users enable row level security;
+
+
+-- ---------------------------------------------------------------------
+-- user_birthdates（06の4-21、14-1）【2026-11-30 ユーザーの決定】
+-- 生年月日。本人と運営者だけが扱う。ほかの利用者・画面・管理画面には出さず、
+-- 年代（20代〜60代以上）だけを、表示する関数が日本時間の今日の日付から計算して返す
+-- 追加は登録時のトリガーだけ。利用者は変更できない（誤りは問い合わせで運営者が直す。11の7-1）
+-- 退会時に行を消す（5-8）。20歳以上かどうかは、現在の日付を使うため CHECK では書けず、登録時のトリガーで確かめる
+-- ---------------------------------------------------------------------
+create table private.user_birthdates (
+  -- 主キー、外部キー → users.id（4-21）
+  user_id uuid primary key references public.users (id),
+  -- 生年月日（4-21）。下限は 1900-01-01。上限（20歳以上）はトリガーで確かめる
+  birthdate date not null
+    constraint user_birthdates_birthdate_check check (birthdate >= date '1900-01-01'),
+  created_at timestamptz not null default now(),
+  -- 運営者が誤りを直したときに変わる（4-21）
+  updated_at timestamptz not null default now()
+);
+
+alter table private.user_birthdates enable row level security;
 
 
 -- ---------------------------------------------------------------------
@@ -104,7 +120,8 @@ alter table private.user_agreements enable row level security;
 -- ---------------------------------------------------------------------
 -- profiles（06の4-2、14-1）
 -- 行があることを「必須プロフィールの入力済み」とみなす（Q-40）
--- MVPの列は user_id・nickname・experience_level・bio・age_group・gender・日時だけ（M-01、14-1）
+-- MVPの列は user_id・nickname・experience_level・bio・gender・日時だけ（M-01、14-1）
+-- 年代は列に持たない。user_birthdates から表示のたびに計算する【2026-11-30 ユーザーの決定】
 -- ---------------------------------------------------------------------
 create table public.profiles (
   -- 主キー、外部キー → users.id（4-2）
@@ -123,10 +140,6 @@ create table public.profiles (
   -- 自己紹介。500文字まで。改行可（4-2）
   bio text
     constraint profiles_bio_check check (char_length(bio) <= 500),
-  -- 年代。任意（4-2、4-19。10s は設けない）
-  age_group text
-    constraint profiles_age_group_check
-      check (age_group in ('20s', '30s', '40s', '50s', '60s_plus')),
   -- 性別。任意（4-2、4-19）
   gender text
     constraint profiles_gender_check
@@ -147,6 +160,10 @@ create table public.events (
   id uuid primary key default gen_random_uuid(),
   -- 主催者。外部キー → users.id。変更不可（4-3）
   host_id uuid not null references public.users (id),
+  -- 競技（4-3、4-19）【2026-11-30 ユーザーの決定】。将来ほかの球技を加えるための列で、今は volleyball だけ。
+  -- 画面には出さない。値を加えるときに決めることは 09 の「ほかの球技を加えるときに決めること」
+  sport text not null default 'volleyball'
+    constraint events_sport_check check (sport in ('volleyball')),
   -- 空白のみ不可。50文字まで。改行不可（4-3）
   title text not null
     constraint events_title_check check (

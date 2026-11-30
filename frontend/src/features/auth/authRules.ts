@@ -1,3 +1,4 @@
+import { birthdateError, toBirthdate } from '../profiles/ageGroup';
 import type { ConsentKey } from './agreements';
 
 /** パスワードは10文字以上。文字の種類は強制しない（docs/11のQ-49）。 */
@@ -47,19 +48,23 @@ export function checkSignInForm(values: SignInFormValues): SignInFieldErrors {
 export interface SignUpFormValues {
   email: string;
   password: string;
-  /** 「20歳以上です」の申告 */
-  adultDeclared: boolean;
+  /** 生年月日の年・月・日。プルダウンで選ぶ。未選択は ''（docs/11の7-1） */
+  birthYear: string;
+  birthMonth: string;
+  birthDay: string;
   agreements: Record<ConsentKey, boolean>;
 }
 
-export type SignUpField = 'email' | 'password' | 'adultDeclared' | ConsentKey;
+export type SignUpField = 'email' | 'password' | 'birthdate' | ConsentKey;
 export type SignUpFieldErrors = Partial<Record<SignUpField, string>>;
 
 /** 同意の欄は、すべて未選択から始める（docs/11の7-2）。 */
 export const EMPTY_SIGN_UP_FORM: SignUpFormValues = {
   email: '',
   password: '',
-  adultDeclared: false,
+  birthYear: '',
+  birthMonth: '',
+  birthDay: '',
   agreements: { termsAndPrivacy: false, messageReview: false },
 };
 
@@ -68,13 +73,27 @@ const AGREEMENT_ERRORS: Record<ConsentKey, string> = {
   messageReview: '通報されたメッセージを運営者が確認することへの同意が必要です。',
 };
 
-export function checkSignUpForm(values: SignUpFormValues): SignUpFieldErrors {
+/** 選んだ年・月・日を YYYY-MM-DD にする。未選択・ない日付は null。 */
+export function birthdateOfForm(
+  values: Pick<SignUpFormValues, 'birthYear' | 'birthMonth' | 'birthDay'>,
+) {
+  if (values.birthYear === '' || values.birthMonth === '' || values.birthDay === '') return null;
+  return toBirthdate({
+    year: Number(values.birthYear),
+    month: Number(values.birthMonth),
+    day: Number(values.birthDay),
+  });
+}
+
+/** 20歳未満は登録できない。年齢は日本時間の今日の日付で数える（docs/11の7-1）。 */
+export function checkSignUpForm(values: SignUpFormValues, now: Date): SignUpFieldErrors {
   const errors: SignUpFieldErrors = {};
   const email = emailError(values.email);
   if (email) errors.email = email;
   const password = newPasswordError(values.password);
   if (password) errors.password = password;
-  if (!values.adultDeclared) errors.adultDeclared = '20歳以上の方だけが登録できます。';
+  const birthdate = birthdateError(birthdateOfForm(values), now);
+  if (birthdate) errors.birthdate = birthdate;
   for (const key of Object.keys(AGREEMENT_ERRORS) as ConsentKey[]) {
     if (!values.agreements[key]) errors[key] = AGREEMENT_ERRORS[key];
   }
