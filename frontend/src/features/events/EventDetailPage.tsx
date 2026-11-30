@@ -117,29 +117,33 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
           <aside
             aria-label="開催の情報と申し込み"
-            className="rounded-2xl border border-line bg-surface p-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:p-6"
+            className="rounded-2xl border border-line bg-surface p-4 lg:col-start-2 lg:row-start-1 lg:p-6"
           >
             <EventFacts event={event} />
+            {/* 説明・持ち物・ホームページも上の白い枠に入れ、写真より上に置く（2026-11-30 ユーザーの決定）。
+                長い説明で申し込みのボタンが画面の外に出ないよう、PCでも枠を固定しない */}
+            <div className="mt-3.5 flex flex-col gap-3.5 border-t border-line pt-3.5">
+              {event.description !== null && (
+                <TextSection title="説明">{event.description}</TextSection>
+              )}
+              {event.belongings !== null && (
+                <TextSection title="持ち物">{event.belongings}</TextSection>
+              )}
+              {event.websiteUrl !== null && <WebsiteLink url={event.websiteUrl} />}
+              {/* 主催者も同じ枠に入れる（2026-11-30 ユーザーの決定） */}
+              <section>
+                <h2 className="text-muted">主催者</h2>
+                <p className="mb-3 font-bold">{event.hostNickname}</p>
+                {/* 応募の前でも、主催者に質問できる（docs/11の3-1） */}
+                <StartConversationButton event={event} />
+              </section>
+            </div>
             <div className="mt-5 hidden lg:block">
               <EventActions event={event} apply={apply} />
             </div>
           </aside>
 
           <div className="flex max-w-160 flex-col gap-6 lg:col-start-1 lg:row-start-1">
-            {event.photos.length > 0 && <PhotoSlider photos={event.photos} />}
-            {event.description !== null && (
-              <TextSection title="説明">{event.description}</TextSection>
-            )}
-            {event.belongings !== null && (
-              <TextSection title="持ち物">{event.belongings}</TextSection>
-            )}
-            {event.websiteUrl !== null && <WebsiteLink url={event.websiteUrl} />}
-            <section className="rounded-2xl border border-line bg-surface p-4">
-              <h2 className="font-medium text-muted">主催者</h2>
-              <p className="mb-3 font-bold">{event.hostNickname}</p>
-              {/* 応募の前でも、主催者に質問できる（docs/11の3-1） */}
-              <StartConversationButton event={event} />
-            </section>
             {showLocation ? (
               <LocationSection eventId={event.id} isHost={event.isHost} />
             ) : (
@@ -149,6 +153,8 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
               </section>
             )}
             <ReportEventLink event={event} />
+            {/* 写真はいちばん下に置く（2026-11-30 ユーザーの決定） */}
+            {event.photos.length > 0 && <PhotoSlider photos={event.photos} />}
           </div>
         </div>
       </div>
@@ -173,7 +179,7 @@ function WebsiteLink({ url }: { url: string }) {
   if (!domain) return null;
   return (
     <section>
-      <h2 className="mb-1 text-lg font-bold">サークルのホームページ</h2>
+      <h2 className="text-muted">サークルのホームページ</h2>
       <a
         href={url}
         target="_blank"
@@ -275,7 +281,7 @@ interface TextSectionProps {
 function TextSection({ title, children }: TextSectionProps) {
   return (
     <section>
-      <h2 className="mb-1 text-lg font-bold">{title}</h2>
+      <h2 className="text-muted">{title}</h2>
       <p className="whitespace-pre-line">{children}</p>
     </section>
   );
