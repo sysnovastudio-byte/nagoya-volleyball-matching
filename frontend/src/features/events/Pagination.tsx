@@ -5,6 +5,8 @@ interface PaginationProps {
   pageCount: number;
   /** ページのアドレス。条件はアドレスに持つため、条件を残したまま移る */
   hrefFor: (page: number) => string;
+  /** 一覧の下に置くもの。読み上げで、上のものと区別する */
+  bottom?: boolean;
 }
 
 /** 表示するページ番号。今のページの前後と、最初・最後だけを示し、間は「…」にする。 */
@@ -23,10 +25,10 @@ const ITEM_CLASS =
   'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 font-bold';
 
 /** 募集一覧のページの選択（2026-11-30 ユーザーの決定）。絞り込みの条件の下に置く。 */
-export function Pagination({ page, pageCount, hrefFor }: PaginationProps) {
+export function Pagination({ page, pageCount, hrefFor, bottom = false }: PaginationProps) {
   if (pageCount <= 1) return null;
   return (
-    <nav aria-label="ページ" className="mb-4">
+    <nav aria-label={bottom ? 'ページ（一覧の下）' : 'ページ'} className={bottom ? 'mt-6' : 'mb-4'}>
       <ul className="flex flex-wrap items-center gap-1">
         {page > 1 && (
           <li>

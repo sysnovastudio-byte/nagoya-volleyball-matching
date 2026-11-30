@@ -218,10 +218,9 @@ function EventList({ filter, page, onClear }: EventListProps) {
   }
 
   const pageCount = Math.ceil(state.total / EVENT_LIMITS.pageSize);
-  // ページ分けは絞り込みの条件の下に置く（2026-11-30 ユーザーの決定）
-  const pagination = (
-    <Pagination page={page} pageCount={pageCount} hrefFor={(value) => listHref(filter, value)} />
-  );
+  // ページ分けは絞り込みの条件の下と、一覧の下に置く（2026-11-30 ユーザーの決定）
+  const hrefFor = (value: number) => listHref(filter, value);
+  const pagination = <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} />;
 
   // 募集が減って、開いたページがなくなった場合
   if (state.items.length === 0 && state.total > 0) {
@@ -267,6 +266,7 @@ function EventList({ filter, page, onClear }: EventListProps) {
           </li>
         ))}
       </ul>
+      <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} bottom />
     </>
   );
 }

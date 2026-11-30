@@ -279,11 +279,14 @@ alter table public.event_locations enable row level security;
 
 
 -- ---------------------------------------------------------------------
--- event_photos（06の4-20、7章）【2026-11-30 ユーザーの決定】
+-- event_photos（06の4-20、7-1）【2026-11-30 ユーザーの決定】
 -- 募集の写真。1件に3枚まで、人物も可。載せる人が「写っている人の同意を得ています」を確かめる。
--- ファイルは Storage の非公開バケット event-photos に置き、この表はその記録（7章）。
--- 縮小と位置情報など（EXIF）の削除は画面で行う。画面の処理は送る人が変えられるため、
--- 形式・容量はバケットの設定（supabase/config.toml、PR 0）でも制限する
+-- ファイルは Storage の非公開バケット event-photos に置き、この表はその記録（7-1）。期限付きURLで示す。
+-- 保存は JPEG だけ。1枚ごとに、本体（長い辺1600px）と小さい版（320px、一覧のカード用）を置く。
+-- 縮小と位置情報など（EXIF）の削除は画面で行い、Supabase に接続するときに Edge Functions でも
+-- 描き直して消す（docs/13 の PR 3）。形式・容量はバケットの設定（supabase/config.toml、PR 0）でも制限する
+-- ファイルの削除：主催者の退会・未認証アカウントの削除ではすぐ消す。管理者の非表示では、
+-- 通報の控えと同じ期間（1年）残してから消す（06の4-20）
 -- MVPでは作成後に変更しない（M-02。差し替えは編集を入れるときに決める）
 -- ---------------------------------------------------------------------
 create table public.event_photos (
@@ -295,12 +298,7 @@ create table public.event_photos (
   -- 並び順。1〜3。3枚までを一意制約と合わせてDBで保証する
   sort_order smallint not null
     constraint event_photos_sort_order_check check (sort_order between 1 and 3),
-  -- 形式。JPEG・PNG・WebP（7章）。画面は JPEG に描き直して送る
-  content_type text not null
-    constraint event_photos_content_type_check check (
-      content_type in ('image/jpeg', 'image/png', 'image/webp')
-    ),
-  -- バケットの中の置き場所。<event_id>/<id>.<拡張子> に限る（推測しにくく、募集ごとにまとまる）
+  -- バケットの中の置き場所。<event_id>/<id>.jpg に限る（保存は JPEG だけ【2026-11-30 ユーザーの決定】）
   storage_path text not null,
   -- 大きさ。2MBまで（7章）
   byte_size integer not null
@@ -310,6 +308,16 @@ create table public.event_photos (
     constraint event_photos_width_check check (width between 1 and 1600),
   height smallint not null
     constraint event_photos_height_check check (height between 1 and 1600),
+  -- 小さい版（一覧のカード用）の置き場所。<event_id>/<id>_thumb.jpg に限る【2026-11-30 ユーザーの決定】
+  thumbnail_path text not null,
+  -- 小さい版の大きさ。長い辺は320px まで
+  thumbnail_byte_size integer not null
+    constraint event_photos_thumbnail_byte_size_check
+      check (thumbnail_byte_size between 1 and 2097152),
+  thumbnail_width smallint not null
+    constraint event_photos_thumbnail_width_check check (thumbnail_width between 1 and 320),
+  thumbnail_height smallint not null
+    constraint event_photos_thumbnail_height_check check (thumbnail_height between 1 and 320),
   -- 「写っている人の同意を得ています」を確かめた日時。必須
   consent_confirmed_at timestamptz not null,
   created_at timestamptz not null default now(),
@@ -318,16 +326,13 @@ create table public.event_photos (
   constraint event_photos_event_host_fkey
     foreign key (event_id, host_id) references public.events (id, host_id),
   constraint event_photos_sort_order_unique unique (event_id, sort_order),
-  constraint event_photos_storage_path_unique unique (storage_path),
-  constraint event_photos_storage_path_check check (
-    storage_path = event_id::text || '/' || id::text || case content_type
-      when 'image/jpeg' then '.jpg'
-      when 'image/png' then '.png'
-      else '.webp'
-    end
-  )
+  constraint event_photos_storage_path_check
+    check (storage_path = event_id::text || '/' || id::text || '.jpg'),
+  constraint event_photos_thumbnail_path_check
+    check (thumbnail_path = event_id::text || '/' || id::text || '_thumb.jpg')
 );
--- 募集ごとの写真は (event_id, sort_order) の一意制約のインデックスで引く
+-- 募集ごとの写真は (event_id, sort_order) の一意制約のインデックスで引く。
+-- 置き場所は id から決まるため、置き場所の一意は主キーで保たれる
 
 alter table public.event_photos enable row level security;
 

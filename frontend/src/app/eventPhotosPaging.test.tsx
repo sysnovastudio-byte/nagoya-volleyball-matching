@@ -24,6 +24,12 @@ beforeEach(() => {
         width: 1600,
         height: 1200,
         previewUrl: `blob:test/${file.name}`,
+        thumbnail: {
+          blob: new Blob([file.name], { type: 'image/jpeg' }),
+          width: 320,
+          height: 240,
+          previewUrl: `blob:test/thumb-${file.name}`,
+        },
       },
     });
   });
@@ -68,6 +74,16 @@ describe('募集一覧のページ分け（1ページ10件）', () => {
     );
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(10);
+    });
+  });
+
+  it('ページの選択は、一覧の下にも置く', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    const bottom = await screen.findByRole('navigation', { name: 'ページ（一覧の下）' });
+    await user.click(within(bottom).getByRole('link', { name: 'ページ2' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(8);
     });
   });
 
@@ -168,10 +184,17 @@ describe('募集の写真', () => {
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
     const photos = await screen.findByRole('region', { name: '写真' });
     expect(within(photos).getAllByRole('img')).toHaveLength(3);
+
     expect(screen.getByRole('link', { name: /circle\.example\.org/ })).toHaveAttribute(
       'rel',
       'noopener noreferrer nofollow',
     );
+
+    // 一覧のカードには、1枚目の小さい版を示す
+    await user.click(screen.getAllByRole('link', { name: 'ホーム' })[0] ?? document.body);
+    const card = (await screen.findByRole('link', { name: '写真つきの練習会' })).closest('article');
+    if (!card) throw new Error('カードがありません。');
+    expect(card.querySelector('img')).toHaveAttribute('src', 'blob:test/thumb-a.jpg');
   });
 
   it('取り除くと、同意の確認も外れる', async () => {

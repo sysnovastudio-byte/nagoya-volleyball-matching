@@ -64,6 +64,8 @@ export function createDevEventRepository({
     fee: record.fee,
     hostNickname: hostNickname(record),
     state,
+    // 一覧のカードには、1枚目の小さい版だけを示す（2026-11-30 ユーザーの決定）
+    thumbnailUrl: record.photos?.[0]?.thumbnailUrl ?? null,
   });
 
   /** ログインしている人。判定は表示の確認用に簡略化している（docs/06の6-3）。 */
@@ -200,6 +202,7 @@ export function createDevEventRepository({
           url: photo.previewUrl,
           width: photo.width,
           height: photo.height,
+          thumbnailUrl: photo.thumbnail.previewUrl,
         })),
       });
       db.locations.set(id, { ...input.location });

@@ -9,7 +9,10 @@ markDevModule('DEV-ONLY-DUMMY-DATA:devEvents');
  * 【開発専用】保存されている募集の形。画面に返す前に、状態・残り枠・主催者の名前を決める。
  * 承認済みの人数は保存せず、応募から数える（docs/06の5-1）。
  */
-export interface DevEventRecord extends Omit<PublicEvent, 'remaining' | 'state' | 'hostNickname'> {
+export interface DevEventRecord extends Omit<
+  PublicEvent,
+  'remaining' | 'state' | 'hostNickname' | 'thumbnailUrl'
+> {
   hostId: string;
   /** MVPには締切がない（docs/06の14-1・M-03、SD-05）ため、受付中か中止だけ */
   status: 'open' | 'cancelled';

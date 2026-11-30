@@ -40,11 +40,38 @@ function toBlob(canvas: HTMLCanvasElement, quality: number) {
   });
 }
 
+/** 一覧のカード用の小さい版の長い辺（2026-11-30 ユーザーの決定：小さい版も保存する） */
+export const THUMBNAIL_MAX_EDGE = 320;
+
 let keySeed = 0;
 
+/** 長い辺を maxEdge に縮めて、JPEG に描き直す。透明な部分は白にする。 */
+async function drawJpeg(bitmap: ImageBitmap, maxEdge: number) {
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(bitmap, 0, 0, width, height);
+  // 2MBを超える場合は、画質を下げて描き直す
+  for (const quality of [0.85, 0.7, 0.55]) {
+    const blob = await toBlob(canvas, quality);
+    if (blob && blob.size <= PHOTO_OUTPUT_MAX_BYTES) {
+      return { blob, width, height, previewUrl: URL.createObjectURL(blob) };
+    }
+  }
+  return null;
+}
+
 /**
- * 写真を縮小し、JPEG に描き直す。透明な部分は白にする。
+ * 写真を縮小し、JPEG に描き直す（保存は JPEG だけ、2026-11-30 ユーザーの決定）。
  * 描き直すと、撮影した位置・端末などの付加情報は残らない。向きは付加情報のとおりに直してから描く。
+ * 本番では、サーバー側（Edge Functions）でも描き直して付加情報を消す（docs/13 の PR 3）。
  */
 export async function processPhoto(file: File): Promise<PhotoResult> {
   if (!isPhotoType(file.type)) return { status: 'rejected', reason: 'type' };
@@ -55,41 +82,16 @@ export async function processPhoto(file: File): Promise<PhotoResult> {
   } catch {
     return { status: 'rejected', reason: 'unreadable' };
   }
-  const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) {
+  try {
+    const photo = await drawJpeg(bitmap, PHOTO_MAX_EDGE);
+    const thumbnail = photo && (await drawJpeg(bitmap, THUMBNAIL_MAX_EDGE));
+    if (!photo || !thumbnail) return { status: 'rejected', reason: 'tooLarge' };
+    keySeed += 1;
+    return {
+      status: 'ok',
+      photo: { ...photo, key: `photo-${String(keySeed)}`, contentType: 'image/jpeg', thumbnail },
+    };
+  } finally {
     bitmap.close();
-    return { status: 'rejected', reason: 'unreadable' };
   }
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, width, height);
-  context.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-
-  // 2MBを超える場合は、画質を下げて描き直す
-  let blob: Blob | null = null;
-  for (const quality of [0.85, 0.7, 0.55]) {
-    blob = await toBlob(canvas, quality);
-    if (blob && blob.size <= PHOTO_OUTPUT_MAX_BYTES) break;
-  }
-  if (!blob || blob.size > PHOTO_OUTPUT_MAX_BYTES) {
-    return { status: 'rejected', reason: 'tooLarge' };
-  }
-  keySeed += 1;
-  return {
-    status: 'ok',
-    photo: {
-      key: `photo-${String(keySeed)}`,
-      blob,
-      contentType: 'image/jpeg',
-      width,
-      height,
-      previewUrl: URL.createObjectURL(blob),
-    },
-  };
 }

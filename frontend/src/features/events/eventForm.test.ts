@@ -252,6 +252,7 @@ describe('過去の募集からの複製', () => {
     fee: 500,
     hostNickname: 'そら',
     state: 'ended',
+    thumbnailUrl: null,
   };
   const SCHEDULE = { date: '2026-12-05', startTime: '', endTime: '' };
 

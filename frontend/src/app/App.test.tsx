@@ -30,6 +30,7 @@ const EVENT: EventDetail = {
   hostSummary: null,
   websiteUrl: null,
   photos: [],
+  thumbnailUrl: null,
 };
 
 /** 未ログインのまま変わらない窓口。 */

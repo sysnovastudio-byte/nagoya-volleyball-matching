@@ -84,6 +84,7 @@ export function PhotoField({
                 aria-label={`写真${String(index + 1)}を取り除く`}
                 onClick={() => {
                   URL.revokeObjectURL(photo.previewUrl);
+                  URL.revokeObjectURL(photo.thumbnail.previewUrl);
                   onPhotosChange(photos.filter((item) => item.key !== photo.key));
                 }}
               >

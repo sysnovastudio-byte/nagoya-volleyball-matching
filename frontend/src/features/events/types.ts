@@ -115,6 +115,8 @@ export interface PublicEvent {
   fee: number;
   hostNickname: string;
   state: EventState;
+  /** 1枚目の写真の小さい版（一覧のカードに示す）。写真がない場合は null。2026-11-30 ユーザーの決定 */
+  thumbnailUrl: string | null;
 }
 
 /**
@@ -126,6 +128,17 @@ export interface EventPhoto {
   url: string;
   width: number;
   height: number;
+  /** 小さい版（長い辺320px）の表示用のURL */
+  thumbnailUrl: string;
+}
+
+/** 縮小した写真の1つの大きさ。 */
+export interface ResizedPhoto {
+  blob: Blob;
+  width: number;
+  height: number;
+  /** 入力の確認に示す、画面の中だけのURL */
+  previewUrl: string;
 }
 
 /** 募集詳細。公開する情報に、見ている人との関係だけを加える。 */
@@ -186,15 +199,13 @@ export interface EventListQuery {
  * 載せる前に、画面で縮小して位置情報など（EXIF）を消した写真。
  * 元のファイルは送らない（docs/06の7章）。
  */
-export interface EventPhotoUpload {
+export interface EventPhotoUpload extends ResizedPhoto {
   /** 画面の中の識別。並べ替え・取り除くときに使う */
   key: string;
-  blob: Blob;
-  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
-  width: number;
-  height: number;
-  /** 入力の確認に示す、画面の中だけのURL */
-  previewUrl: string;
+  /** 保存は JPEG だけ（2026-11-30 ユーザーの決定）。PNG・WebP も JPEG に描き直す */
+  contentType: 'image/jpeg';
+  /** 一覧のカード用の小さい版。長い辺320px */
+  thumbnail: ResizedPhoto;
 }
 
 /** 募集の作成で送る内容（docs/11の2-1・3-3）。主催者のIDは送らない。 */

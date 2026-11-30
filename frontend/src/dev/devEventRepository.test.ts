@@ -21,6 +21,7 @@ const PUBLIC_KEYS = [
   'startsAt',
   'state',
   'targetLevels',
+  'thumbnailUrl',
   'title',
 ];
 
