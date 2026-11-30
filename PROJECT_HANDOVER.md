@@ -1,11 +1,12 @@
 # バレーボール掲示板 Webサービス 設計・開発引き継ぎ書
 
 - プロジェクト名：バレーボール掲示板
+- サービス名：バレいこ（ドメイン `volleiko.com`。2026-11-30 に決定。docs/09 の Q-38）
 - リポジトリ：`sysnovastudio-byte/nagoya-volleyball-matching`
 - GitHub：https://github.com/sysnovastudio-byte/nagoya-volleyball-matching
 - Figma：https://www.figma.com/design/d1Ruzjsz0kamVzeiOI73Yk
 - 作成目的：Claude / Claude Codeへの開発引き継ぎ
-- 最終更新日：2026-11-30（2026-11-25までの会話の整理を、その後の docs に合わせて直した）
+- 最終更新日：2026-11-30（2026-11-25までの会話の整理を、その後の docs に合わせて直した。サービス名と、画面の「申請」を「応募」と呼ぶこと（R-04）を加えた）
 - **最新の決定は docs を正とする。** 決定の内容は `docs/09_未決定事項.md`（状態と決定記録）で確かめ、資料の場所は `docs/00_索引.md` で調べる。本書には決定の詳しい内容を書き写さない
 - 注意：この文書は会話上の方針を整理したもの。docs と矛盾したら docs を正とし、報告すること。
 
