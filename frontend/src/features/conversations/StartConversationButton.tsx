@@ -9,9 +9,9 @@ import { useConversationRepository } from './repositoryContext';
 
 /**
  * 主催者との会話を開くか（表示のためだけの判定）。開始できるかは窓口（本番はDB）が決める（DB-10）。
- * - 申請前・承認待ちなど：開催開始まで。中止の募集では出さない
+ * - 応募前・承認待ちなど：開催開始まで。中止の募集では出さない
  * - 承認済み：送信できる期間内（終了日時の7日後まで）
- * - 主催者には、自分の募集で出さない（主催者からは、申請者一覧で始める。MSG-06）
+ * - 主催者には、自分の募集で出さない（主催者からは、応募者一覧で始める。MSG-06）
  */
 export function canOpenHostConversation(event: EventDetail, now: Date) {
   if (event.isHost) return false;
@@ -32,7 +32,7 @@ export function StartConversationButton({ event }: { event: EventDetail }) {
   const label = approved ? '主催者に連絡する' : '主催者に質問する';
 
   if (!canOpenHostConversation(event, new Date())) return null;
-  // 管理者・利用停止中の人には出さない。理由は申請の場所に示す
+  // 管理者・利用停止中の人には出さない。理由は応募の場所に示す
   if (viewer && !isMemberViewer(viewer)) return null;
   if (!viewer) {
     return (

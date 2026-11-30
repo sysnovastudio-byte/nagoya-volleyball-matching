@@ -180,10 +180,12 @@ function Conversation({ detail, onRefresh, onRead, onSent }: ConversationProps) 
               {formatDateTimeRange(event.startsAt, event.endsAt)}
             </p>
           </div>
-          {/* 自動更新（M-07）は作らないため、手動で更新する */}
-          <Button variant="text" size="small" onClick={onRefresh}>
-            更新する
-          </Button>
+          {/* 自動更新（M-07）は作らないため、手動で更新する。スマートフォンでも改行しない */}
+          <div className="shrink-0">
+            <Button variant="text" size="small" onClick={onRefresh}>
+              <span className="whitespace-nowrap">更新する</span>
+            </Button>
+          </div>
           <OverflowMenu label="この会話の操作" items={menuItems} />
         </div>
         {confirmingBlock && block.blockedByMe === false && (
@@ -384,7 +386,8 @@ function Composer({ conversationId, onSent }: ComposerProps) {
       <label htmlFor="message-body" className="sr-only">
         メッセージ
       </label>
-      <div className="flex items-end gap-2">
+      {/* 送信ボタンは入力欄と同じ高さにそろえる */}
+      <div className="flex items-stretch gap-2">
         <textarea
           id="message-body"
           rows={2}
@@ -398,7 +401,7 @@ function Composer({ conversationId, onSent }: ComposerProps) {
           }}
           className={`${INPUT_CLASS} max-h-40 resize-y`}
         />
-        <div className="shrink-0">
+        <div className="flex shrink-0">
           <Button type="submit" disabled={busy}>
             {busy ? '送信中' : '送信'}
           </Button>

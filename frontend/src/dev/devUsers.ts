@@ -34,7 +34,7 @@ export const DEV_PERSONAS: readonly { userId: string | null; label: string }[] =
   { userId: DEV_ADMIN_ID, label: '管理者（ダミー）' },
 ];
 
-/** 申請者の数を埋めるための架空の利用者（帯では選べない）。 */
+/** 応募者の数を埋めるための架空の利用者（帯では選べない）。 */
 const MEMBERS: [string, ExperienceLevel, string | null][] = [
   ['ひなた', 'beginner', '週末に体を動かしたくて始めました。'],
   ['かえで', 'experienced', '学生のころに6年続けていました。'],

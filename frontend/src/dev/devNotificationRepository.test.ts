@@ -52,7 +52,7 @@ describe('通知の一覧', () => {
     });
   });
 
-  it('参加者への通知には、申請した人を含めない。住所の項目を持たない', async () => {
+  it('参加者への通知には、応募した人を含めない。住所の項目を持たない', async () => {
     const { notifications } = setup();
 
     for (const item of await notifications.listMine()) {
@@ -94,15 +94,15 @@ describe('既読', () => {
   });
 });
 
-describe('申請・承認・却下の通知', () => {
-  it('申請すると、主催者に申請した人のニックネームつきで1件届く（NTF-01）', async () => {
+describe('応募・承認・却下の通知', () => {
+  it('応募すると、主催者に応募した人のニックネームつきで1件届く（NTF-01）', async () => {
     const { session, applications, notifications } = setup();
     session.setUserId(HOST_ID);
     const before = await notifications.countUnread();
 
     session.setUserId('dev-user-a');
     await applications.applyToEvent(HOSTED_EVENT);
-    // 申請した本人には届かない
+    // 応募した本人には届かない
     expect((await notifications.listMine()).map((item) => item.type)).not.toContain(
       'application_received',
     );
@@ -115,13 +115,13 @@ describe('申請・承認・却下の通知', () => {
     expect(latest?.event).toMatchObject({ hidden: false, id: HOSTED_EVENT });
   });
 
-  it('承認・却下すると、申請者に1件ずつ届く（CND-04）', async () => {
+  it('承認・却下すると、応募者に1件ずつ届く（CND-04）', async () => {
     const { db, session, applications, notifications } = setup(HOST_ID);
     const pending = db.applications.filter(
       (item) => item.eventId === HOSTED_EVENT && item.status === 'pending',
     );
     const [first, second] = pending;
-    if (!first || !second) throw new Error('承認待ちの申請が足りません。');
+    if (!first || !second) throw new Error('承認待ちの応募が足りません。');
 
     await applications.approveApplication(first.id);
     await applications.rejectApplication(second.id);
@@ -137,12 +137,12 @@ describe('申請・承認・却下の通知', () => {
     );
   });
 
-  it('同じ申請の同じ出来事は、2件にならない', async () => {
+  it('同じ応募の同じ出来事は、2件にならない', async () => {
     const { db, applications } = setup(HOST_ID);
     const pending = db.applications.find(
       (item) => item.eventId === HOSTED_EVENT && item.status === 'pending',
     );
-    if (!pending) throw new Error('承認待ちの申請がありません。');
+    if (!pending) throw new Error('承認待ちの応募がありません。');
 
     await applications.approveApplication(pending.id);
     // すでに承認済みのため断られ、通知も増えない

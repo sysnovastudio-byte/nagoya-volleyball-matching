@@ -43,7 +43,7 @@ export function createDevEventRepository({
   db,
   session,
   now = () => new Date(),
-  pageSize = 20,
+  pageSize = EVENT_LIMITS.pageSize,
 }: DevEventRepositoryOptions): EventRepository {
   const hostNickname = (record: DevEventRecord) =>
     findDevUser(db, record.hostId)?.profile?.nickname ?? '';
@@ -64,24 +64,26 @@ export function createDevEventRepository({
     fee: record.fee,
     hostNickname: hostNickname(record),
     state,
+    // 一覧のカードには、1枚目の小さい版だけを示す（2026-11-30 ユーザーの決定）
+    thumbnailUrl: record.photos?.[0]?.thumbnailUrl ?? null,
   });
 
   /** ログインしている人。判定は表示の確認用に簡略化している（docs/06の6-3）。 */
   // 一般の操作ができる人だけ。管理者・利用停止中の人は、未ログインと同じに扱う
   const currentUser = () => findDevMember(db, session.getUserId());
 
-  /** 見ている人の申請。古い順。 */
+  /** 見ている人の応募。古い順。 */
   const myApplications = (eventId: string, userId: string | undefined) =>
     db.applications
       .filter((application) => application.eventId === eventId && application.userId === userId)
       .sort((a, b) => a.attemptNo - b.attemptNo);
 
-  /** 見ている人の、最新の申請。 */
+  /** 見ている人の、最新の応募。 */
   const myApplication = (eventId: string, userId: string | undefined) =>
     myApplications(eventId, userId).at(-1);
 
   return {
-    listEvents: (cursor, filter = EMPTY_FILTER) => {
+    listEvents: ({ filter = EMPTY_FILTER, page = 1 } = {}) => {
       const current = now();
       const upcoming = db.events
         .flatMap((record) => {
@@ -92,35 +94,37 @@ export function createDevEventRepository({
             : [];
         })
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
-      const start = cursor ? upcoming.findIndex((event) => event.id === cursor) + 1 : 0;
+      // 本番の list_events の件数と位置（offset）に合わせる。範囲の外は空
+      const start = (Math.max(1, Math.floor(page)) - 1) * pageSize;
       const items = upcoming.slice(start, start + pageSize);
-      const hasMore = start + pageSize < upcoming.length;
-      return Promise.resolve({ items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null });
+      return Promise.resolve({ items, total: upcoming.length });
     },
 
     getEvent: (id) => {
       const record = db.events.find((event) => event.id === id);
       if (!record) return Promise.resolve(null);
       const state = devEventState(db, record, now());
-      // 非表示の募集は、申請・募集の管理で開催日時だけを示す（docs/11の4-4）。詳細は見せない
+      // 非表示の募集は、応募・募集の管理で開催日時だけを示す（docs/11の4-4）。詳細は見せない
       if (state === 'hidden') return Promise.resolve(null);
 
       const userId = currentUser()?.id;
       const isHost = record.hostId === userId;
       const applications = myApplications(record.id, userId);
       const application = applications.at(-1);
-      // 終了・中止は、主催者と申請したことがある人だけ（DB-08）
+      // 終了・中止は、主催者と応募したことがある人だけ（DB-08）
       if (!PUBLIC_STATES.includes(state) && !isHost && !application) {
         return Promise.resolve(null);
       }
       const detail: EventDetail = {
         ...toPublicEvent(record, state),
+        websiteUrl: record.websiteUrl ?? null,
+        photos: (record.photos ?? []).map((photo) => ({ ...photo })),
         isHost,
         myApplication: application
           ? {
               id: application.id,
               status: application.status,
-              // キャンセル・取り下げの後だけ、合計3回まで再申請できる（docs/11の2-2）
+              // キャンセル・取り下げの後だけ、合計3回まで再応募できる（docs/11の2-2）
               canReapply:
                 (application.status === 'cancelled' || application.status === 'retracted') &&
                 applications.length < MAX_ATTEMPTS,
@@ -191,6 +195,15 @@ export function createDevEventRepository({
         status: 'open',
         hidden: false,
         clientRequestId: input.clientRequestId,
+        websiteUrl: input.websiteUrl,
+        // 【開発専用】写真は画面の中だけで持つ。ブラウザ・サーバーには保存しない
+        photos: input.photos.map((photo, index) => ({
+          id: `${id}-photo-${String(index + 1)}`,
+          url: photo.previewUrl,
+          width: photo.width,
+          height: photo.height,
+          thumbnailUrl: photo.thumbnail.previewUrl,
+        })),
       });
       db.locations.set(id, { ...input.location });
       db.eventCreations.push({ userId: user.id, at: current });
@@ -211,7 +224,7 @@ export function createDevEventRepository({
         return Promise.resolve({ status: 'rejected', reason: 'notCancellable' });
       }
       record.status = 'cancelled';
-      // 承認待ち・承認済みの人へ1件ずつ通知する（NTF-04）。申請の状態は変えない
+      // 承認待ち・承認済みの人へ1件ずつ通知する（NTF-04）。応募の状態は変えない
       notifyEventCancelled(db, record, current);
       return Promise.resolve({ status: 'cancelled' });
     },

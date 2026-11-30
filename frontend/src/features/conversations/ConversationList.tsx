@@ -30,9 +30,11 @@ export function ConversationList({
           会話
         </h1>
         {/* 自動更新（M-07）は作らないため、手動で更新する */}
-        <Button variant="text" size="small" onClick={onRefresh}>
-          更新する
-        </Button>
+        <div className="shrink-0">
+          <Button variant="text" size="small" onClick={onRefresh}>
+            <span className="whitespace-nowrap">更新する</span>
+          </Button>
+        </div>
       </div>
       <ListBody result={result} selectedId={selectedId} onRetry={onRetry} />
     </section>

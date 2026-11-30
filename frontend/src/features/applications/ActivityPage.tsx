@@ -9,6 +9,7 @@ import { formatDateTimeRange } from '../events/format';
 import { useEventRepository } from '../events/repositoryContext';
 import type { MyEvent } from '../events/types';
 import { ApplicationStatusBadge } from './ApplicationStatusBadge';
+import { HideParticipationAction } from './HideParticipationAction';
 import { OwnApplicationActions } from './OwnApplicationActions';
 import {
   isPast,
@@ -33,11 +34,11 @@ function splitByTime<T>(items: T[], eventOf: (item: T) => EventSummary | MyEvent
 }
 
 /**
- * SCR-009 申請・募集の管理（APP-07・APP-08・CND-10・EVT-06）。
- * 自分の申請の状態と、主催した募集を示す。承認待ちは取り下げ、承認済みはキャンセルできる。
+ * SCR-009 応募・募集の管理（APP-07・APP-08・CND-10・EVT-06）。
+ * 自分の応募の状態と、主催した募集を示す。承認待ちは取り下げ、承認済みはキャンセルできる。
  */
 export function ActivityPage() {
-  useDocumentTitle('申請と募集');
+  useDocumentTitle('募集と応募');
   const [side, setSide] = useState<Side>('participant');
   // 読み込み直しても、選んだ絞り込みを保つ
   const [filter, setFilter] = useState<ParticipationFilter>('all');
@@ -48,15 +49,15 @@ export function ActivityPage() {
 
   return (
     <div className="mx-auto w-full max-w-280 px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold">申請と募集</h1>
+      <h1 className="mb-4 text-2xl font-bold">募集と応募</h1>
 
       {/* スマートフォンは切り替え、PCは2列（docs/11の5-1） */}
       <div className="mb-4 lg:hidden">
         <SegmentedControl
           label="表示する側"
           options={[
-            { value: 'participant', label: '参加する側' },
-            { value: 'host', label: '主催する側' },
+            { value: 'participant', label: '応募一覧' },
+            { value: 'host', label: '募集一覧' },
           ]}
           value={side}
           onChange={setSide}
@@ -69,7 +70,7 @@ export function ActivityPage() {
           className={side === 'participant' ? '' : 'hidden lg:block'}
         >
           <h2 id="activity-participant" className="mb-3 text-xl font-bold">
-            参加する側
+            応募一覧
           </h2>
           <ResourceView resource={participations} onRetry={participations.retry}>
             {(items) => (
@@ -88,7 +89,7 @@ export function ActivityPage() {
           className={side === 'host' ? '' : 'hidden lg:block'}
         >
           <h2 id="activity-host" className="mb-3 text-xl font-bold">
-            主催する側
+            募集一覧
           </h2>
           <ResourceView resource={hosted} onRetry={hosted.retry}>
             {(items) => <HostedList items={items} />}
@@ -128,7 +129,8 @@ function ResourceView<T>({ resource, onRetry, children }: ResourceViewProps<T>) 
 }
 
 interface GroupProps<T> {
-  title: string;
+  /** 開催前の募集は見出しを付けない（2026-11-30 ユーザーの決定） */
+  title?: string;
   items: T[];
   render: (item: T, index: number) => ReactNode;
 }
@@ -137,7 +139,7 @@ function Group<T>({ title, items, render }: GroupProps<T>) {
   if (items.length === 0) return null;
   return (
     <div className="mb-6">
-      <h3 className="mb-2 font-bold text-sub">{title}</h3>
+      {title && <h3 className="mb-2 font-bold text-sub">{title}</h3>}
       <ul className="flex flex-col gap-3">{items.map(render)}</ul>
     </div>
   );
@@ -154,7 +156,7 @@ function ParticipationList({ items, filter, onFilterChange, onChanged }: Partici
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-muted">まだ申請した募集はありません。</p>
+        <p className="text-muted">まだ応募した募集はありません。</p>
         <ButtonLink to="/" variant="secondary" size="small">
           募集を探す
         </ButtonLink>
@@ -170,7 +172,7 @@ function ParticipationList({ items, filter, onFilterChange, onChanged }: Partici
   return (
     <>
       {/* 状態で絞り込む（2026-11-27 ユーザーの決定）。幅360pxでは折り返す */}
-      <div role="group" aria-label="申請の状態で絞り込む" className="mb-4 flex flex-wrap gap-2">
+      <div role="group" aria-label="応募の状態で絞り込む" className="mb-4 flex flex-wrap gap-2">
         {PARTICIPATION_FILTERS.map((item) => {
           const count = items.filter((candidate) =>
             matchesParticipationFilter(candidate, item, now),
@@ -196,11 +198,11 @@ function ParticipationList({ items, filter, onFilterChange, onChanged }: Partici
       </div>
       {shown.length === 0 ? (
         <p className="py-6 text-center text-muted">
-          「{PARTICIPATION_FILTER_LABELS[filter]}」の申請はありません。
+          「{PARTICIPATION_FILTER_LABELS[filter]}」の応募はありません。
         </p>
       ) : (
         <>
-          <Group title="これからの募集" items={upcoming} render={render} />
+          <Group items={upcoming} render={render} />
           <Group title="終わった募集" items={past} render={render} />
         </>
       )}
@@ -217,7 +219,7 @@ function ParticipationItem({ item, onChanged }: { item: MyParticipation; onChang
       {/* 非表示の募集は開催日時だけを示す（docs/11の4-4） */}
       {!event.hidden && (
         <p className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-sub">あなたの申請</span>
+          <span className="text-sub">あなたの応募</span>
           {/* 開始後に残った承認待ちは「受付終了」と示す（docs/10の5-3） */}
           <ApplicationStatusBadge status={item.status} eventState={event.state} />
         </p>
@@ -232,6 +234,9 @@ function ParticipationItem({ item, onChanged }: { item: MyParticipation; onChang
           />
         </div>
       )}
+      <div className="mt-2 flex empty:hidden">
+        <HideParticipationAction item={item} onChanged={onChanged} />
+      </div>
     </li>
   );
 }
@@ -253,7 +258,7 @@ function HostedList({ items }: { items: MyEvent[] }) {
   );
   return (
     <>
-      <Group title="これからの募集" items={upcoming} render={render} />
+      <Group items={upcoming} render={render} />
       <Group title="終わった募集" items={past} render={render} />
     </>
   );
@@ -272,7 +277,7 @@ function HostedItem({ item }: { item: MyEvent }) {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <ButtonLink to={`/events/${item.id}/applicants`} variant="secondary" size="small">
-              申請者を見る
+              応募者を見る
             </ButtonLink>
             {/* 日時のほかの項目を入れて、募集作成を開く（2026-11-27 ユーザーの決定） */}
             <ButtonLink

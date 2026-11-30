@@ -3,7 +3,7 @@ import type { ApplicationStatus } from '../applications/types';
 
 /**
  * 募集の状態（docs/06の5-12）。一覧には受付中・満員・締切だけが出る。
- * 終了・中止は、主催者と申請したことがある人にだけ返す（DB-08）。非表示は状態として返さない。
+ * 終了・中止は、主催者と応募したことがある人にだけ返す（DB-08）。非表示は状態として返さない。
  */
 export type EventState = 'open' | 'full' | 'closed' | 'ongoing' | 'ended' | 'cancelled';
 
@@ -115,20 +115,48 @@ export interface PublicEvent {
   fee: number;
   hostNickname: string;
   state: EventState;
+  /** 1枚目の写真の小さい版（一覧のカードに示す）。写真がない場合は null。2026-11-30 ユーザーの決定 */
+  thumbnailUrl: string | null;
+}
+
+/**
+ * 募集の写真（2026-11-30 ユーザーの決定）。1件に3枚まで。人物も可で、載せる人が写っている人の同意を確かめる。
+ * url は表示用。本番は非公開バケットの期限付きURL、開発用のダミーは画面の中だけのURL。
+ */
+export interface EventPhoto {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  /** 小さい版（長い辺320px）の表示用のURL */
+  thumbnailUrl: string;
+}
+
+/** 縮小した写真の1つの大きさ。 */
+export interface ResizedPhoto {
+  blob: Blob;
+  width: number;
+  height: number;
+  /** 入力の確認に示す、画面の中だけのURL */
+  previewUrl: string;
 }
 
 /** 募集詳細。公開する情報に、見ている人との関係だけを加える。 */
 export interface EventDetail extends PublicEvent {
+  /** サークルのホームページ（任意、https だけ）。2026-11-30 ユーザーの決定 */
+  websiteUrl: string | null;
+  /** 写真。並び順のとおり。ない場合は空 */
+  photos: EventPhoto[];
   /** 見ている人が主催者か。判定は取得の窓口が行い、画面はIDを扱わない */
   isHost: boolean;
-  /** 見ている人の最新の申請。未申請・主催者・未ログインは null */
+  /** 見ている人の最新の応募。未応募・主催者・未ログインは null */
   myApplication: {
     id: string;
     status: ApplicationStatus;
-    /** キャンセル・取り下げの後で、申請が合計3回に達していない（docs/11の2-2） */
+    /** キャンセル・取り下げの後で、応募が合計3回に達していない（docs/11の2-2） */
     canReapply: boolean;
   } | null;
-  /** 主催者だけに返す、申請の人数。主催者以外は null */
+  /** 主催者だけに返す、応募の人数。主催者以外は null */
   hostSummary: { approvedCount: number; pendingCount: number } | null;
 }
 
@@ -154,10 +182,30 @@ export interface EventLocation {
   note: string | null;
 }
 
+/** 募集一覧の1ページ（2026-11-30 ユーザーの決定：1ページ10件）。 */
 export interface EventListResult {
   items: PublicEvent[];
-  /** 続きがある場合の位置。ない場合は null */
-  nextCursor: string | null;
+  /** 条件に合う募集の総数。ページの数を出すために使う */
+  total: number;
+}
+
+export interface EventListQuery {
+  filter?: EventFilter;
+  /** 1から数えるページ。範囲の外は、空の items と総数を返す */
+  page?: number;
+}
+
+/**
+ * 載せる前に、画面で縮小して位置情報など（EXIF）を消した写真。
+ * 元のファイルは送らない（docs/06の7章）。
+ */
+export interface EventPhotoUpload extends ResizedPhoto {
+  /** 画面の中の識別。並べ替え・取り除くときに使う */
+  key: string;
+  /** 保存は JPEG だけ（2026-11-30 ユーザーの決定）。PNG・WebP も JPEG に描き直す */
+  contentType: 'image/jpeg';
+  /** 一覧のカード用の小さい版。長い辺320px */
+  thumbnail: ResizedPhoto;
 }
 
 /** 募集の作成で送る内容（docs/11の2-1・3-3）。主催者のIDは送らない。 */
@@ -175,6 +223,12 @@ export interface CreateEventInput {
   capacity: number;
   fee: number;
   location: EventLocation;
+  /** サークルのホームページ。https だけ（2026-11-30 ユーザーの決定） */
+  websiteUrl: string | null;
+  /** 写真。3枚まで */
+  photos: EventPhotoUpload[];
+  /** 「写っている人の同意を得ています」。写真があるときは必須 */
+  photoConsent: boolean;
 }
 
 /** 中止を断る理由。 */
@@ -201,10 +255,10 @@ export type CreateEventResult =
  */
 export interface EventRepository {
   /**
-   * 開催前の募集を、開催日時の順に返す。条件（EVT-05）を渡すと、合う募集だけを返す。
-   * 続きを読むときは、前と同じ条件を渡す。
+   * 開催前の募集を、開催日時の順に1ページ（10件）ずつ返す。条件（EVT-05）を渡すと、合う募集だけを返す。
+   * 本番は list_events の件数と位置の引数（docs/13の PR 3）に対応する。
    */
-  listEvents(cursor?: string, filter?: EventFilter): Promise<EventListResult>;
+  listEvents(query?: EventListQuery): Promise<EventListResult>;
   /** 見られる募集を返す。ない場合と、見られない場合は、どちらも null を返す。 */
   getEvent(id: string): Promise<EventDetail | null>;
   /** 開催場所住所。見てよい人（主催者と承認済みの参加者、docs/06の5-4）以外には null を返す。 */
@@ -215,7 +269,7 @@ export interface EventRepository {
   getMyEvents(): Promise<MyEvent[]>;
   /**
    * 自分が主催する募集を中止する（CND-03、docs/06の6-5の cancel_event）。開催開始前だけで、元に戻せない。
-   * 承認待ち・承認済みの人へ通知する。申請の状態は変えない（docs/06の5-12）
+   * 承認待ち・承認済みの人へ通知する。応募の状態は変えない（docs/06の5-12）
    */
   cancelEvent(eventId: string): Promise<CancelEventResult>;
 }

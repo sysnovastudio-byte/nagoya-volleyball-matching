@@ -60,7 +60,7 @@ describe('状態の色（docs/11の5-2）', () => {
 
   it.each([
     ['募集', Object.values(EVENT_STATE_TONES)],
-    ['申請（受付終了を含む）', [...Object.values(APPLICATION_STATUS_TONES), CLOSED_PENDING_TONE]],
+    ['応募（受付終了を含む）', [...Object.values(APPLICATION_STATUS_TONES), CLOSED_PENDING_TONE]],
     ['通報', Object.values(REPORT_STATUS_TONES)],
     ['利用者', Object.values(USER_STATUS_TONES)],
   ])('%sの状態どうしで、同じ色を使わない', (_kind, tones) => {

@@ -8,7 +8,7 @@ export interface UpcomingHostedEvent {
 
 /**
  * 退会の画面を開いたときの確認（SCR-017）。画面の表示のためのもので、退会の時に窓口がもう一度確かめる。
- * - available：退会できる。impact は、退会で取り消す自分の参加・申請の件数
+ * - available：退会できる。impact は、退会で取り消す自分の参加・応募の件数
  * - hostingUpcoming：主催する開催開始前の募集があるため、退会できない【合意済み】
  * - unavailable：未ログイン・管理用のアカウント・利用停止中（停止中は問い合わせで受け付ける。M-06）
  */
@@ -18,7 +18,7 @@ export type WithdrawalCheck =
       impact: {
         /** 開催開始前の、承認済みの参加。キャンセルして主催者へ通知する */
         approvedParticipations: number;
-        /** 開催開始前の、承認待ちの申請。取り下げる */
+        /** 開催開始前の、承認待ちの応募。取り下げる */
         pendingApplications: number;
       };
     }

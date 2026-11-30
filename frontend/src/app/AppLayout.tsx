@@ -5,6 +5,7 @@ import { UnreadNotificationsProvider } from '../features/notifications/UnreadNot
 import { BackButton } from './BackButton';
 import { MemberNav } from './MemberNav';
 import { PublicHeader } from './PublicHeader';
+import { SiteFooter } from './SiteFooter';
 import { ToastProvider } from './ToastProvider';
 
 /**
@@ -62,14 +63,12 @@ export function AppLayout() {
               利用停止中です。公開されている募集の閲覧と、ログアウトだけができます。
             </p>
           )}
-          <main
-            id="main"
-            tabIndex={-1}
-            className="flex grow flex-col pb-(--member-nav-h) outline-none"
-          >
+          <main id="main" tabIndex={-1} className="flex grow flex-col outline-none">
             <BackButton />
             <Outlet />
           </main>
+          {/* 下部の移動の高さは、フッターの下に空ける */}
+          <SiteFooter />
           {isMember && (
             <div className="fixed inset-x-0 bottom-0 z-20 h-(--member-nav-h) border-t border-line bg-surface pt-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
               <MemberNav placement="bottom" />

@@ -7,8 +7,8 @@ import type { Viewer } from './types';
 /** 一般の操作ができない理由の短い文。募集詳細などの操作の場所に示す。 */
 export function restrictedReason(viewer: Viewer) {
   return viewer.role === 'admin'
-    ? '管理用のアカウントでは、申請・質問などの一般の操作はできません。'
-    : '利用停止中のため、申請・質問などの操作はできません。';
+    ? '管理用のアカウントでは、応募・質問などの一般の操作はできません。'
+    : '利用停止中のため、応募・質問などの操作はできません。';
 }
 
 /**
@@ -38,7 +38,7 @@ export function RestrictedNotice({ viewer }: { viewer: Viewer }) {
   return (
     <StatusMessage title="管理用のアカウントです" headingLevel="h1">
       <p>
-        管理用のアカウントでは、申請・募集の作成・メッセージなどの一般の操作はできません。管理の画面は、設定から開きます。
+        管理用のアカウントでは、応募・募集の作成・メッセージなどの一般の操作はできません。管理の画面は、設定から開きます。
       </p>
       <ButtonLink to="/settings">設定へ</ButtonLink>
     </StatusMessage>

@@ -28,7 +28,7 @@ describe('自動的に消える通知', () => {
   it('読み上げに伝わる場所に出し、3秒ほどで消える', () => {
     render(
       <ToastProvider>
-        <Trigger text="参加を申請しました。" />
+        <Trigger text="応募しました。" />
       </ToastProvider>,
     );
     const region = screen.getByRole('status', { name: 'お知らせ' });
@@ -36,12 +36,12 @@ describe('自動的に消える通知', () => {
     expect(region).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole('button', { name: '出す' }));
-    expect(region).toHaveTextContent('参加を申請しました。');
+    expect(region).toHaveTextContent('応募しました。');
 
     act(() => {
       vi.advanceTimersByTime(TOAST_DURATION_MS - 1);
     });
-    expect(region).toHaveTextContent('参加を申請しました。');
+    expect(region).toHaveTextContent('応募しました。');
     act(() => {
       vi.advanceTimersByTime(1);
     });

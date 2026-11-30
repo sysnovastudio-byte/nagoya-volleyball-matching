@@ -146,7 +146,7 @@ describe('利用者管理（SCR-022、SAFE-05・CND-07）', () => {
     await user.click(within(confirm).getByRole('button', { name: '利用停止にする' }));
 
     expect(await findToast()).toHaveTextContent(
-      'あおいさんを利用停止にしました。参加のキャンセル1件・申請の取り下げ1件・募集の中止0件。',
+      'あおいさんを利用停止にしました。参加のキャンセル1件・応募の取り下げ1件・募集の中止0件。',
     );
     const unsuspend = await screen.findByRole('region', { name: '停止の解除' });
     expect(screen.getByRole('list', { name: '措置の履歴' })).toHaveTextContent('利用停止');

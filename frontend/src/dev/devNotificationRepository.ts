@@ -21,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** 作成から90日で削除する（DB-02）。本番では定期的に削除し、開発では返さないことで代える */
 const RETENTION_MS = 90 * DAY_MS;
 
-/** 主催者が受け取る、申請した人を示す種類。 */
+/** 主催者が受け取る、応募した人を示す種類。 */
 const WITH_APPLICANT: readonly NotificationType[] = [
   'application_received',
   'participation_cancelled',
@@ -41,7 +41,8 @@ export function createDevNotificationRepository({
     if (!user) return [];
     const since = now().getTime() - RETENTION_MS;
     return db.notifications.filter(
-      (item) => item.userId === user.id && item.createdAt.getTime() > since,
+      (item) =>
+        item.userId === user.id && item.deletedAt === null && item.createdAt.getTime() > since,
     );
   };
 
@@ -101,6 +102,14 @@ export function createDevNotificationRepository({
         }
       }
       return Promise.resolve();
+    },
+
+    deleteMine: (notificationId) => {
+      // 自分の通知だけ。他人の通知・ない通知・削除済みは、どれも同じに扱う
+      const record = mine().find((item) => item.id === notificationId);
+      if (!record) return Promise.resolve({ status: 'notFound' });
+      record.deletedAt = now();
+      return Promise.resolve({ status: 'deleted' });
     },
   };
 }

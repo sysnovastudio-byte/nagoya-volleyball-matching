@@ -1,6 +1,6 @@
 import type { EventState } from '../events/types';
 import { isClosedPending } from './ApplicationStatusBadge';
-import type { MyParticipation } from './types';
+import type { ApplicationStatus, MyParticipation } from './types';
 
 /**
  * SCR-009 の参加する側の絞り込み（2026-11-27 ユーザーの決定）。
@@ -29,7 +29,7 @@ export function isPast(
 }
 
 /**
- * 申請がどの区分に入るか。終わった募集は状態によらず「終わったもの」。
+ * 応募がどの区分に入るか。終わった募集は状態によらず「終わったもの」。
  * 開始後に残った承認待ち（受付終了）と、非表示の募集は「そのほか」に入れる。
  */
 export function participationGroup(
@@ -42,6 +42,24 @@ export function participationGroup(
   if (status === 'pending') return isClosedPending(status, event.state) ? 'other' : 'pending';
   if (status === 'approved') return 'approved';
   return 'other';
+}
+
+/** 「応募一覧」から削除できる状態（2026-11-30 ユーザーの決定）。承認待ち・承認済みは、募集が終わるまで削除できない。 */
+const HIDEABLE_STATUSES: readonly ApplicationStatus[] = [
+  'rejected',
+  'cancelled',
+  'retracted',
+  'revoked',
+];
+
+/**
+ * 自分の応募を一覧から削除できるか。終わった募集（終了・中止）と、非表示の募集は状態によらず削除できる
+ * （開催前に非表示にした募集は、同時に中止になる。docs/06の14-3）。
+ * 表示の切り替えだけ。可否は取得の窓口（本番はDB）が判定する。
+ */
+export function canHideParticipation(item: MyParticipation, now = new Date()) {
+  const { event } = item;
+  return event.hidden || isPast(event, now) || HIDEABLE_STATUSES.includes(item.status);
 }
 
 export function matchesParticipationFilter(

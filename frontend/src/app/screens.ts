@@ -28,7 +28,7 @@ const HOME: ParentScreen = { to: () => '/', name: '募集一覧' };
 export const SCREENS: readonly Screen[] = [
   // 下部の移動から直接開く5つの画面
   { path: '/', name: '募集一覧', parent: null },
-  { path: '/activity', name: '申請と募集', parent: null },
+  { path: '/activity', name: '募集と応募', parent: null },
   { path: '/conversations', name: '会話一覧', parent: null },
   { path: '/notifications', name: '通知', parent: null },
   { path: '/profile', name: 'プロフィール', parent: null },
@@ -36,7 +36,7 @@ export const SCREENS: readonly Screen[] = [
   { path: '/events/new', name: '募集作成', parent: HOME },
   {
     path: '/events/:eventId/applicants',
-    name: '申請者一覧',
+    name: '応募者一覧',
     parent: { to: ({ eventId = '' }) => `/events/${eventId}`, name: '募集詳細' },
   },
   { path: '/events/:eventId', name: '募集詳細', parent: HOME },

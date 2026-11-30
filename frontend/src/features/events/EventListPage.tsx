@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { PC_QUERY, useMediaQuery } from '../../app/useMediaQuery';
+import { useResource } from '../../app/useResource';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { StatusMessage } from '../../components/ui/StatusMessage';
 import { isMemberViewer, useViewer } from '../auth/sessionContext';
@@ -16,10 +17,28 @@ import {
   type EventFilter,
 } from './eventFilter';
 import { municipalityLabel, stateLabel, wardLabel } from './format';
+import { EVENT_LIMITS } from './eventRules';
 import { HeroBand } from './HeroBand';
+import { Pagination } from './Pagination';
+import { useEventRepository } from './repositoryContext';
 import { useEventList } from './useEventList';
 
 const SKELETON_COUNT = 3;
+
+/** ページの番号を入れるアドレスの項目。1ページ目は付けない。 */
+const PAGE_PARAM = 'page';
+
+function pageFromParams(params: URLSearchParams) {
+  const value = Number(params.get(PAGE_PARAM));
+  return Number.isInteger(value) && value >= 1 ? value : 1;
+}
+
+function listHref(filter: EventFilter, page: number) {
+  const params = filterToParams(filter);
+  if (page > 1) params.set(PAGE_PARAM, String(page));
+  const query = params.toString();
+  return query ? `/?${query}` : '/';
+}
 
 /**
  * SCR-005 ホーム・募集一覧（EVT-02）と絞り込み（EVT-05）。
@@ -32,6 +51,7 @@ export function EventListPage() {
   const isPc = useMediaQuery(PC_QUERY);
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = filterFromParams(searchParams);
+  const page = pageFromParams(searchParams);
   const [panelOpen, setPanelOpen] = useState(false);
   const count = activeFilterCount(filter);
 
@@ -42,6 +62,14 @@ export function EventListPage() {
   const panel = <EventFilterPanel key={filterKey(filter)} filter={filter} onApply={apply} />;
   // 表示の切り替えだけ。作成の可否は取得の窓口（本番はDB）が判定する
   const canCreate = isMemberViewer(viewer);
+  const repository = useEventRepository();
+  // 募集したことがある人には大きなボタン、ない人には小さなリンクで出す（2026-11-30 ユーザーの決定）
+  const hosted = useResource(`has-hosted:${String(canCreate)}`, async () =>
+    canCreate ? (await repository.getMyEvents()).length > 0 : false,
+  );
+  const hasHosted = hosted.result.status === 'ready' && hosted.result.value;
+  const showCreateButton = canCreate && hasHosted;
+  const showCreateLink = canCreate && hosted.result.status !== 'loading' && !hasHosted;
 
   return (
     <>
@@ -52,13 +80,21 @@ export function EventListPage() {
       >
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 id="event-list-heading" className="text-xl font-bold md:text-2xl">
-            これからの募集
+            募集一覧
           </h2>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="text-muted">開催日の順</p>
+            {showCreateLink && (
+              <Link
+                to="/events/new"
+                className="inline-flex min-h-11 items-center text-main-strong underline"
+              >
+                募集を作る
+              </Link>
+            )}
             {!isPc && (
+              // 条件を選んでいるときは塗りの色にし、選んでいることが一目で分かるようにする
               <Button
-                variant="secondary"
+                variant={count > 0 ? 'primary' : 'secondary'}
                 size="small"
                 aria-expanded={panelOpen}
                 aria-controls="event-filter"
@@ -69,7 +105,7 @@ export function EventListPage() {
                 {count > 0 ? `条件（${count}）` : '条件'}
               </Button>
             )}
-            {canCreate && (
+            {showCreateButton && (
               <div className="hidden lg:block">
                 <ButtonLink to="/events/new">募集を作る</ButtonLink>
               </div>
@@ -93,8 +129,9 @@ export function EventListPage() {
               {panel}
             </aside>
             <EventList
-              key={filterKey(filter)}
+              key={`${filterKey(filter)}:${String(page)}`}
               filter={filter}
+              page={page}
               onClear={() => {
                 apply(EMPTY_FILTER);
               }}
@@ -102,15 +139,16 @@ export function EventListPage() {
           </div>
         ) : (
           <EventList
-            key={filterKey(filter)}
+            key={`${filterKey(filter)}:${String(page)}`}
             filter={filter}
+            page={page}
             onClear={() => {
               apply(EMPTY_FILTER);
             }}
           />
         )}
       </section>
-      {canCreate && (
+      {showCreateButton && (
         // スマートフォンでは下部の移動の上に固定し、重ねない
         <div className="sticky bottom-(--member-nav-h) z-10 border-t border-line bg-surface px-4 py-3 lg:hidden">
           <div className="mx-auto flex max-w-160 flex-col">
@@ -159,8 +197,14 @@ function FilterSummary({ filter, onClear }: { filter: EventFilter; onClear: () =
   );
 }
 
-function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => void }) {
-  const { state, retry, loadMore } = useEventList(filter);
+interface EventListProps {
+  filter: EventFilter;
+  page: number;
+  onClear: () => void;
+}
+
+function EventList({ filter, page, onClear }: EventListProps) {
+  const { state, retry } = useEventList(filter, page);
 
   if (state.status === 'loading') return <EventListSkeleton />;
 
@@ -169,6 +213,22 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
       <StatusMessage title="募集を読み込めませんでした" role="alert">
         <p>通信の状態を確認して、もう一度お試しください。</p>
         <Button onClick={retry}>もう一度読み込む</Button>
+      </StatusMessage>
+    );
+  }
+
+  const pageCount = Math.ceil(state.total / EVENT_LIMITS.pageSize);
+  // ページ分けは絞り込みの条件の下と、一覧の下に置く（2026-11-30 ユーザーの決定）
+  const hrefFor = (value: number) => listHref(filter, value);
+  const pagination = <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} />;
+
+  // 募集が減って、開いたページがなくなった場合
+  if (state.items.length === 0 && state.total > 0) {
+    return (
+      <StatusMessage title="このページに募集はありません">
+        <ButtonLink to={listHref(filter, 1)} variant="secondary">
+          1ページ目へ
+        </ButtonLink>
       </StatusMessage>
     );
   }
@@ -194,6 +254,11 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
 
   return (
     <>
+      {pagination}
+      <p className="sr-only" role="status">
+        {state.total}件のうち、{(page - 1) * EVENT_LIMITS.pageSize + 1}〜
+        {(page - 1) * EVENT_LIMITS.pageSize + state.items.length}件目
+      </p>
       <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
         {state.items.map((event) => (
           <li key={event.id}>
@@ -201,20 +266,7 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
           </li>
         ))}
       </ul>
-      {state.nextCursor !== null && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          {state.more === 'error' && <p role="alert">続きを読み込めませんでした。</p>}
-          <Button
-            variant="text"
-            disabled={state.more === 'loading'}
-            onClick={() => {
-              void loadMore();
-            }}
-          >
-            {state.more === 'loading' ? '読み込んでいます' : '続きを読み込む'}
-          </Button>
-        </div>
-      )}
+      <Pagination page={page} pageCount={pageCount} hrefFor={hrefFor} bottom />
     </>
   );
 }

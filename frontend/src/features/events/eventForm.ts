@@ -2,6 +2,8 @@ import { checkCapacity, checkEventInput, checkFee, type EventField } from './eve
 import type {
   CreateEventInput,
   EventArea,
+  EventDetail,
+  EventPhotoUpload,
   EventKind,
   EventLocation,
   Municipality,
@@ -31,6 +33,12 @@ export interface EventFormValues {
   address: string;
   venueName: string;
   note: string;
+  /** サークルのホームページ（任意） */
+  websiteUrl: string;
+  /** 縮小・位置情報の削除を済ませた写真（3枚まで） */
+  photos: EventPhotoUpload[];
+  /** 「写っている人の同意を得ています」 */
+  photoConsent: boolean;
 }
 
 export const EMPTY_EVENT_FORM: EventFormValues = {
@@ -49,6 +57,9 @@ export const EMPTY_EVENT_FORM: EventFormValues = {
   address: '',
   venueName: '',
   note: '',
+  websiteUrl: '',
+  photos: [],
+  photoConsent: false,
 };
 
 /** 日時の入力欄。複製では入れない。 */
@@ -60,9 +71,10 @@ export const COPY_FROM_PARAM = 'from';
 /**
  * 過去の募集から複製するときの入力（2026-11-27 ユーザーの決定）。日時のほかの項目を入れる。
  * 日時は、今の入力をそのまま残す。住所は、取得の窓口が主催者に返した場合だけ入れる。
+ * 写真は複製しない（載せるたびに、写っている人の同意を確かめるため）。
  */
 export function formFromEvent(
-  event: PublicEvent,
+  event: PublicEvent & Partial<Pick<EventDetail, 'websiteUrl'>>,
   location: EventLocation | null,
   schedule: EventScheduleValues,
 ): EventFormValues {
@@ -80,6 +92,9 @@ export function formFromEvent(
     address: location?.address ?? '',
     venueName: location?.venueName ?? '',
     note: location?.note ?? '',
+    websiteUrl: event.websiteUrl ?? '',
+    photos: [],
+    photoConsent: false,
   };
 }
 
@@ -139,6 +154,7 @@ function optionalText(value: string) {
 export function isEventFormDirty(values: EventFormValues) {
   return (Object.keys(EMPTY_EVENT_FORM) as (keyof EventFormValues)[]).some((key) => {
     const value = values[key];
+    if (typeof value === 'boolean') return value;
     return Array.isArray(value) ? value.length > 0 : value.trim() !== '';
   });
 }
@@ -182,6 +198,9 @@ export function validateEventForm(
       venueName: optionalText(values.venueName),
       note: optionalText(values.note),
     },
+    websiteUrl: optionalText(values.websiteUrl),
+    photos: values.photos,
+    photoConsent: values.photoConsent,
   };
 
   const { startsAt: startError, endsAt: endError, ...rest } = checkEventInput(input, now);

@@ -1,5 +1,5 @@
 import type { ApplicationStatus, RevokeReason } from '../features/applications/types';
-import type { EventLocation, PublicEvent } from '../features/events/types';
+import type { EventLocation, EventPhoto, PublicEvent } from '../features/events/types';
 import { DEV_MEMBER_IDS } from './devUsers';
 import { markDevModule } from './marker';
 
@@ -7,16 +7,26 @@ markDevModule('DEV-ONLY-DUMMY-DATA:devEvents');
 
 /**
  * 【開発専用】保存されている募集の形。画面に返す前に、状態・残り枠・主催者の名前を決める。
- * 承認済みの人数は保存せず、申請から数える（docs/06の5-1）。
+ * 承認済みの人数は保存せず、応募から数える（docs/06の5-1）。
  */
-export interface DevEventRecord extends Omit<PublicEvent, 'remaining' | 'state' | 'hostNickname'> {
+export interface DevEventRecord extends Omit<
+  PublicEvent,
+  'remaining' | 'state' | 'hostNickname' | 'thumbnailUrl'
+> {
   hostId: string;
   /** MVPには締切がない（docs/06の14-1・M-03、SD-05）ため、受付中か中止だけ */
   status: 'open' | 'cancelled';
   hidden: boolean;
   /** 作成した画面から送られた二重送信の防止の値。最初からある募集は null */
   clientRequestId: string | null;
+  /** サークルのホームページ。ない場合は省く */
+  websiteUrl?: string | null;
+  /** 写真。画面で作成したときだけ、画面の中のURLで持つ（ブラウザに保存しない） */
+  photos?: EventPhoto[];
 }
+
+/** ページ分け（1ページ10件）を確かめるための、架空の募集の数。 */
+export const DEV_FILLER_EVENT_COUNT = 12;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -55,6 +65,8 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       status: 'open',
       hidden: false,
       clientRequestId: null,
+      // 例示用の予約されたドメイン（実在のサークルではない）
+      websiteUrl: 'https://www.example.com/volleyball-circle',
     },
     {
       id: 'dev-easy-morning',
@@ -116,7 +128,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       area: { municipality: 'nagoya', ward: 'nakamura' },
       targetLevels: ['inexperienced', 'beginner', 'experienced'],
       kind: 'mixed',
-      description: '各自で1人ずつ申請してください。',
+      description: '各自で1人ずつ応募してください。',
       belongings: '動きやすい服装',
       capacity: 16,
       fee: 0,
@@ -194,7 +206,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       hidden: true,
       clientRequestId: null,
     },
-    // ここから下は、利用者Bが主催する、申請者の管理を確かめるためのもの
+    // ここから下は、利用者Bが主催する、応募者の管理を確かめるためのもの
     {
       id: 'dev-b-full',
       title: '木曜夜のミニゲーム会',
@@ -247,6 +259,24 @@ export function createDevEvents(now: Date): DevEventRecord[] {
       hidden: false,
       clientRequestId: null,
     },
+    // ページ分けを確かめるための募集。ほかの募集の絞り込みの確認と混ざらないよう、豊橋市にする
+    ...Array.from({ length: DEV_FILLER_EVENT_COUNT }, (_, index): DevEventRecord => ({
+      id: `dev-filler-${String(index + 1).padStart(2, '0')}`,
+      title: `ダミーの練習会${String(index + 1)}（ページ分けの確認用）`,
+      startsAt: jst(now, 30 + index, 19),
+      endsAt: jst(now, 30 + index, 21),
+      area: { municipality: 'toyohashi', ward: null },
+      targetLevels: ['beginner', 'experienced'],
+      kind: null,
+      description: null,
+      belongings: null,
+      capacity: 8,
+      fee: 300,
+      hostId: 'dev-host-haru',
+      status: 'open',
+      hidden: false,
+      clientRequestId: null,
+    })),
   ];
 }
 
@@ -270,8 +300,16 @@ export function createDevLocations(): Map<string, EventLocation> {
     'dev-b-ended',
   ];
   const letters = 'ABCDEFGHIJKL';
-  return new Map(
-    ids.map((id, index) => {
+  const fillers = Array.from(
+    { length: DEV_FILLER_EVENT_COUNT },
+    (_, index): [string, EventLocation] => [
+      `dev-filler-${String(index + 1).padStart(2, '0')}`,
+      { venueName: null, address: `ダミー住所F${String(index + 1)}（架空）`, note: null },
+    ],
+  );
+  return new Map([
+    ...fillers,
+    ...ids.map((id, index): [string, EventLocation] => {
       const letter = letters.charAt(index);
       return [
         id,
@@ -282,15 +320,15 @@ export function createDevLocations(): Map<string, EventLocation> {
         },
       ];
     }),
-  );
+  ]);
 }
 
-/** 【開発専用】保存されている申請の形（docs/06の4-5の event_participants）。 */
+/** 【開発専用】保存されている応募の形（docs/06の4-5の event_participants）。 */
 export interface DevApplicationRecord {
   id: string;
   eventId: string;
   userId: string;
-  /** この募集への何回目の申請か（1〜3） */
+  /** この募集への何回目の応募か（1〜3） */
   attemptNo: number;
   status: ApplicationStatus;
   appliedAt: Date;
@@ -301,12 +339,17 @@ export interface DevApplicationRecord {
   /** 承認を取り消した日時と理由。取り消した行だけ（docs/06の4-5） */
   revokedAt: Date | null;
   revokeReason: RevokeReason | null;
+  /**
+   * 本人が「応募一覧」から削除した日時（2026-11-30 ユーザーの決定）。行は消さず、本人の一覧だけから隠す。
+   * 主催者の応募者一覧と、回数（合計3回・1日20件）の数え方は変えない
+   */
+  hiddenByUserAt?: Date | null;
 }
 
-/** 帯で選べる利用者の申請。状態ごとの表示を確かめるためのもの。 */
+/** 帯で選べる利用者の応募。状態ごとの表示を確かめるためのもの。 */
 const NAMED_APPLICATIONS: [eventId: string, userId: string, status: ApplicationStatus][] = [
   ['dev-family-morning', 'dev-user-a', 'approved'],
-  // 満員の募集で、キャンセルの後に再申請できることを確かめる
+  // 満員の募集で、キャンセルの後に再応募できることを確かめる
   ['dev-easy-morning', 'dev-user-a', 'cancelled'],
   // 承認を取り消された表示を確かめる（主催は利用者B）
   ['dev-b-full', 'dev-user-a', 'revoked'],
@@ -318,7 +361,7 @@ const NAMED_APPLICATIONS: [eventId: string, userId: string, status: ApplicationS
   ['dev-beginner-afternoon', 'dev-member-13', 'pending'],
 ];
 
-/** 人数を埋める架空の申請。名前のある申請に加えて、この数だけ作る。 */
+/** 人数を埋める架空の応募。名前のある応募に加えて、この数だけ作る。 */
 const FILLER_APPLICATIONS: Record<string, Partial<Record<ApplicationStatus, number>>> = {
   'dev-beginner-afternoon': { approved: 9, pending: 2, rejected: 1 },
   'dev-easy-morning': { approved: 10 },
@@ -340,7 +383,7 @@ export function createDevApplications(now: Date): DevApplicationRecord[] {
   const applications: DevApplicationRecord[] = [];
   const add = (eventId: string, userId: string, status: ApplicationStatus) => {
     const index = applications.length;
-    // 申請の日時は数日前からずらす。回数の上限（直近24時間）には数えない
+    // 応募の日時は数日前からずらす。回数の上限（直近24時間）には数えない
     const appliedAt = new Date(now.getTime() - 3 * DAY_MS - index * HOUR_MS);
     const later = (hours: number) => new Date(appliedAt.getTime() + hours * HOUR_MS);
     applications.push({
@@ -365,7 +408,7 @@ export function createDevApplications(now: Date): DevApplicationRecord[] {
     for (const status of STATUS_ORDER) {
       for (let i = 0; i < (counts[status] ?? 0); i += 1) {
         const userId = DEV_MEMBER_IDS[next];
-        if (!userId) throw new Error(`${eventId} の申請者が足りません。`);
+        if (!userId) throw new Error(`${eventId} の応募者が足りません。`);
         add(eventId, userId, status);
         next += 1;
       }

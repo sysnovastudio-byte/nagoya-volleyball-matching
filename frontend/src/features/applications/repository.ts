@@ -11,6 +11,7 @@ const notConnectedRepository: ApplicationRepository = {
   revokeApproval: notConnected,
   cancelParticipation: notConnected,
   retractApplication: notConnected,
+  hideParticipation: notConnected,
   listApplicants: notConnected,
   getMyParticipations: notConnected,
 };
@@ -29,6 +30,7 @@ function createRepository(): ApplicationRepository {
       revokeApproval: async (id, reason) => (await repository()).revokeApproval(id, reason),
       cancelParticipation: async (id) => (await repository()).cancelParticipation(id),
       retractApplication: async (id) => (await repository()).retractApplication(id),
+      hideParticipation: async (id) => (await repository()).hideParticipation(id),
       listApplicants: async (eventId) => (await repository()).listApplicants(eventId),
       getMyParticipations: async () => (await repository()).getMyParticipations(),
     };

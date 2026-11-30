@@ -13,7 +13,7 @@ function setup(userId: string | null) {
 }
 
 describe('開発用の退会の確認', () => {
-  it('参加している人は退会でき、取り消す参加・申請の件数を返す', async () => {
+  it('参加している人は退会でき、取り消す参加・応募の件数を返す', async () => {
     // 開催前：家族や友人と（承認済み）・非表示の募集（承認済み）・平日夜（承認待ち）
     expect(await setup(A).repository.getWithdrawalCheck()).toEqual({
       status: 'available',

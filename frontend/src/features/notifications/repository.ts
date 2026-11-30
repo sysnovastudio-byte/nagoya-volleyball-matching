@@ -8,6 +8,7 @@ const notConnectedRepository: NotificationRepository = {
   listMine: notConnected,
   countUnread: notConnected,
   markRead: notConnected,
+  deleteMine: notConnected,
 };
 
 /** 開発時だけ、ダミーデータの実装を動的に読み込む（events/repository.ts と同じ方法）。 */
@@ -20,6 +21,7 @@ function createRepository(): NotificationRepository {
       listMine: async () => (await repository()).listMine(),
       countUnread: async () => (await repository()).countUnread(),
       markRead: async (ids) => (await repository()).markRead(ids),
+      deleteMine: async (id) => (await repository()).deleteMine(id),
     };
   }
   return notConnectedRepository;

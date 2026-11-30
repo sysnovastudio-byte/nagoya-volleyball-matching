@@ -48,7 +48,7 @@ const CONVERSATIONS: [
   messages: [sender: 'host' | 'inquirer', body: string][],
   unreadBy?: 'host' | 'inquirer',
 ][] = [
-  // 申請前の質問（利用者A → 利用者B）
+  // 応募前の質問（利用者A → 利用者B）
   [
     'dev-conv-question',
     'dev-beginner-afternoon',
@@ -58,7 +58,7 @@ const CONVERSATIONS: [
     [
       ['inquirer', 'はじめまして。バレーは中学の部活以来なのですが、参加しても大丈夫でしょうか？'],
       ['host', 'はじめまして。久しぶりの方も多いので大丈夫です。準備運動から一緒にやりましょう。'],
-      ['inquirer', 'ありがとうございます。申請してみます。'],
+      ['inquirer', 'ありがとうございます。応募してみます。'],
     ],
     // 利用者Bは、最後のメッセージをまだ開いていない（Bの一覧に「未読あり」）
     'host',
@@ -114,7 +114,7 @@ const CONVERSATIONS: [
     5,
     [
       ['inquirer', '日曜の練習に興味があります。'],
-      ['host', 'ありがとうございます。申請をお待ちしています。'],
+      ['host', 'ありがとうございます。応募をお待ちしています。'],
       ['inquirer', '練習の後、二人で会えませんか。個別に連絡したいです。'],
     ],
   ],

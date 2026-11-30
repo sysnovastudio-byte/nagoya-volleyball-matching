@@ -131,7 +131,7 @@ const REPORTS: (Omit<DevReportRecord, 'createdAt' | 'updatedAt' | 'handledAt'> &
     snapshot: {
       kind: 'event',
       title: '家族や友人と楽しむ午前バレー',
-      description: '各自で1人ずつ申請してください。',
+      description: '各自で1人ずつ応募してください。',
     },
     handledBy: ADMIN,
     resolutionNote: '規約に反する内容ではないため、対応不要とした。',

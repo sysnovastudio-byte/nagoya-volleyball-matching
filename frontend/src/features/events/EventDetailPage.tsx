@@ -20,6 +20,7 @@ import { restrictedReason } from '../auth/RestrictedNotice';
 import { isMemberViewer, useViewer } from '../auth/sessionContext';
 import { CancelEventAction } from './CancelEventAction';
 import { EventStateBadge } from './EventStateBadge';
+import { websiteDomain } from './eventRules';
 import { areaLabel, formatDateTimeRange, formatFee, kindLabel, levelsLabel } from './format';
 import type { EventDetail as EventDetailData, EventState, PublicEvent } from './types';
 import { useEvent } from './useEvent';
@@ -83,7 +84,7 @@ function ErrorMessage({ onRetry }: ErrorMessageProps) {
 
 interface EventDetailProps {
   event: EventDetailData;
-  /** 申請などで、募集の内容が変わったときに呼ぶ */
+  /** 応募などで、募集の内容が変わったときに呼ぶ */
   onChanged: () => void;
 }
 
@@ -124,16 +125,18 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
           </aside>
 
           <div className="flex max-w-160 flex-col gap-6 lg:col-start-1 lg:row-start-1">
+            {event.photos.length > 0 && <EventPhotos photos={event.photos} />}
             {event.description !== null && (
               <TextSection title="説明">{event.description}</TextSection>
             )}
             {event.belongings !== null && (
               <TextSection title="持ち物">{event.belongings}</TextSection>
             )}
+            {event.websiteUrl !== null && <WebsiteLink url={event.websiteUrl} />}
             <section className="rounded-2xl border border-line bg-surface p-4">
               <h2 className="font-medium text-muted">主催者</h2>
               <p className="mb-3 font-bold">{event.hostNickname}</p>
-              {/* 申請の前でも、主催者に質問できる（docs/11の3-1） */}
+              {/* 応募の前でも、主催者に質問できる（docs/11の3-1） */}
               <StartConversationButton event={event} />
             </section>
             {showLocation ? (
@@ -156,6 +159,68 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * 募集の写真（2026-11-30 ユーザーの決定）。3枚まで。
+ * 写真の説明文は載せる人が入力しないため、何枚目かだけを読み上げる。
+ */
+function EventPhotos({ photos }: { photos: EventDetailData['photos'] }) {
+  return (
+    <section aria-label="写真">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {photos.map((photo, index) => (
+          <li key={photo.id} className={index === 0 ? 'col-span-2 sm:col-span-1' : ''}>
+            <img
+              src={photo.url}
+              alt={`募集の写真（${String(index + 1)}枚目）`}
+              width={photo.width}
+              height={photo.height}
+              loading="lazy"
+              className="aspect-[4/3] w-full rounded-xl border border-line object-cover"
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * サークルのホームページ（2026-11-30 ユーザーの決定）。ドメイン名を示し、外部のページとして開く。
+ * 外部のページから、この画面を操作されないよう、また評価を渡さないよう rel を付ける。
+ */
+function WebsiteLink({ url }: { url: string }) {
+  const domain = websiteDomain(url);
+  // DB の CHECK で https だけに限るが、形の正しくない値は示さない
+  if (!domain) return null;
+  return (
+    <section>
+      <h2 className="mb-1 text-lg font-bold">サークルのホームページ</h2>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="inline-flex min-h-11 items-center gap-1 font-bold break-all text-main-strong underline"
+      >
+        {domain}
+        <span className="sr-only">（外部のページを新しいタブで開きます）</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className="size-4 shrink-0"
+        >
+          <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
+        </svg>
+      </a>
+      <p className="text-muted">
+        外部のページです。主催者が載せたもので、内容は運営者が確かめていません。
+      </p>
+    </section>
   );
 }
 
@@ -240,10 +305,10 @@ function TextSection({ title, children }: TextSectionProps) {
   );
 }
 
-/** 申請できない状態の理由。満員では申請できる（docs/11の2-2） */
+/** 応募できない状態の理由。満員では応募できる（docs/11の2-2） */
 const CLOSED_REASONS: Record<Exclude<EventState, 'open' | 'full'>, string> = {
   closed: '受付は終了しました。',
-  ongoing: '開催中のため、申請できません。',
+  ongoing: '開催中のため、応募できません。',
   ended: 'この募集は終了しました。',
   cancelled: 'この募集は中止されました。',
 };
@@ -275,9 +340,9 @@ function EventActions({ event, apply }: EventActionsProps) {
             <span className="font-bold text-ink">{event.hostSummary.approvedCount}</span>人
           </p>
         )}
-        {/* 「申請者を見る」は中央にそろえる（2026-11-27 ユーザーの決定） */}
+        {/* 「応募者を見る」は中央にそろえる（2026-11-27 ユーザーの決定） */}
         <div className="flex w-full max-w-80 flex-col">
-          <ButtonLink to={`/events/${event.id}/applicants`}>申請者を見る</ButtonLink>
+          <ButtonLink to={`/events/${event.id}/applicants`}>応募者を見る</ButtonLink>
         </div>
         {/* 中止の確認は、影響の説明を読みやすいよう幅いっぱいに出す */}
         <div className="w-full">
@@ -294,10 +359,10 @@ function EventActions({ event, apply }: EventActionsProps) {
   }
   return (
     <div className="flex flex-col gap-2">
-      {/* 満員でも申請でき、承認するかは主催者が判断する（docs/11の2-2） */}
+      {/* 満員でも応募でき、承認するかは主催者が判断する（docs/11の2-2） */}
       {event.state === 'full' && (
         <p className="text-center font-bold text-accent-ink">
-          満員です。申請すると主催者が判断します。
+          満員です。応募すると主催者が判断します。
         </p>
       )}
       <ApplyActions event={event} apply={apply} />
@@ -306,20 +371,20 @@ function EventActions({ event, apply }: EventActionsProps) {
 }
 
 interface ApplyActionsProps extends EventActionsProps {
-  /** 再申請では「もう一度申請する」 */
+  /** 再応募では「もう一度応募する」 */
   label?: string;
 }
 
-function ApplyActions({ event, apply, label = '参加を申請する' }: ApplyActionsProps) {
+function ApplyActions({ event, apply, label = '応募する' }: ApplyActionsProps) {
   const viewer = useViewer();
   if (!viewer) return <GuestActions eventId={event.id} />;
-  // 管理者・利用停止中の人は申請できない（docs/11の4-1・4-2）。断るのは窓口（本番はDB）
+  // 管理者・利用停止中の人は応募できない（docs/11の4-1・4-2）。断るのは窓口（本番はDB）
   if (!isMemberViewer(viewer))
     return <p className="text-center text-sub">{restrictedReason(viewer)}</p>;
   if (!viewer.profile) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-center text-sub">申請するには、プロフィールの登録が必要です。</p>
+        <p className="text-center text-sub">応募するには、プロフィールの登録が必要です。</p>
         {/* 登録した後は、この画面に戻る（docs/11の追加-10） */}
         <ButtonLink
           to={`/profile/edit?${new URLSearchParams({ next: `/events/${event.id}` }).toString()}`}
@@ -336,20 +401,20 @@ function ApplyActions({ event, apply, label = '参加を申請する' }: ApplyAc
         void apply.submit();
       }}
     >
-      {apply.submitting ? '申請しています' : label}
+      {apply.submitting ? '応募しています' : label}
     </Button>
   );
 }
 
 /**
- * 自分の申請の状態（docs/11の2-3）と、状態ごとの操作（docs/10の11-3）。
+ * 自分の応募の状態（docs/11の2-3）と、状態ごとの操作（docs/10の11-3）。
  * 開始後に残った承認待ちは「受付終了」と示す（docs/10の5-3）。
  */
 function MyApplicationStatus({ event, apply }: EventActionsProps) {
   const mine = event.myApplication;
   if (!mine) return null;
   const started = event.state === 'ongoing' || event.state === 'ended';
-  // 申請を受け付けない理由。受け付ける（受付中・満員）なら null
+  // 応募を受け付けない理由。受け付ける（受付中・満員）なら null
   const closedReason =
     event.state === 'open' || event.state === 'full' ? null : CLOSED_REASONS[event.state];
   const accepting = closedReason === null;
@@ -362,19 +427,19 @@ function MyApplicationStatus({ event, apply }: EventActionsProps) {
       case 'pending':
         return started || event.state === 'cancelled'
           ? '承認されないまま、受付が終わりました。'
-          : '申請しました。主催者の承認を待っています。';
+          : '応募しました。主催者の承認を待っています。';
       case 'rejected':
-        return 'この募集への申請は却下されました。';
+        return 'この募集への応募は却下されました。';
       case 'revoked':
-        return '主催者が参加の承認を取り消しました。この募集には、もう申請できません。';
+        return '主催者が参加の承認を取り消しました。この募集には、もう応募できません。';
       case 'cancelled':
         return '参加をキャンセルしました。';
       case 'retracted':
-        return '申請を取り下げました。';
+        return '応募を取り下げました。';
     }
   })();
   const canReapplyNow = mine.canReapply && accepting;
-  // キャンセル・取り下げの後で、申請が合計3回に達した場合
+  // キャンセル・取り下げの後で、応募が合計3回に達した場合
   const reachedLimit =
     (mine.status === 'cancelled' || mine.status === 'retracted') && !mine.canReapply && accepting;
 
@@ -382,16 +447,16 @@ function MyApplicationStatus({ event, apply }: EventActionsProps) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-col items-center gap-1 text-center">
         <p>
-          <span className="sr-only">あなたの申請：</span>
+          <span className="sr-only">あなたの応募：</span>
           <ApplicationStatusBadge status={mine.status} eventState={event.state} />
         </p>
         <p className="font-bold text-sub">{text}</p>
         {reachedLimit && (
           <p className="text-sub">
-            同じ募集への申請は合計{MAX_ATTEMPTS}回までのため、もう申請できません。
+            同じ募集への応募は合計{MAX_ATTEMPTS}回までのため、もう応募できません。
           </p>
         )}
-        {/* 中止は申請の状態によらず示す。キャンセル・取り下げの後は、再申請できない理由として示す */}
+        {/* 中止は応募の状態によらず示す。キャンセル・取り下げの後は、再応募できない理由として示す */}
         {closedReason &&
           (event.state === 'cancelled' ||
             mine.status === 'cancelled' ||
@@ -401,11 +466,11 @@ function MyApplicationStatus({ event, apply }: EventActionsProps) {
         <>
           {event.state === 'full' && (
             <p className="text-center font-bold text-accent-ink">
-              満員です。申請すると主催者が判断します。
+              満員です。応募すると主催者が判断します。
             </p>
           )}
-          <ApplyActions event={event} apply={apply} label="もう一度申請する" />
-          <p className="text-center text-sub">同じ募集への申請は合計{MAX_ATTEMPTS}回までです。</p>
+          <ApplyActions event={event} apply={apply} label="もう一度応募する" />
+          <p className="text-center text-sub">同じ募集への応募は合計{MAX_ATTEMPTS}回までです。</p>
         </>
       )}
       {canChangeOwnApplication(event.state) && (
@@ -422,28 +487,28 @@ function MyApplicationStatus({ event, apply }: EventActionsProps) {
 
 interface ApplyControl {
   submitting: boolean;
-  /** 申請・キャンセルなどの後に、募集を読み込み直す */
+  /** 応募・キャンセルなどの後に、募集を読み込み直す */
   onChanged: () => void;
-  /** 申請できなかった理由。申請できた場合は通知で示し、状態（承認待ち）は画面に残る */
+  /** 応募できなかった理由。応募できた場合は通知で示し、状態（承認待ち）は画面に残る */
   error: string | null;
   submit: () => Promise<void>;
 }
 
 const APPLY_ERRORS: Record<ApplyRejection, string> = {
-  notLoggedIn: 'ログインしてから申請してください。',
-  profileRequired: '申請するには、プロフィールの登録が必要です。',
-  ownEvent: '自分の募集には申請できません。',
-  alreadyApplied: 'この募集には、すでに申請しています。',
-  notReapplicable: 'この募集には、もう申請できません。',
-  attemptLimit: `同じ募集への申請は、合計${MAX_ATTEMPTS}回までです。`,
-  notAccepting: '受付が終わったため、申請できませんでした。',
-  rateLimited: '申請の回数の上限（1日20件）に達しました。時間をおいてお試しください。',
+  notLoggedIn: 'ログインしてから応募してください。',
+  profileRequired: '応募するには、プロフィールの登録が必要です。',
+  ownEvent: '自分の募集には応募できません。',
+  alreadyApplied: 'この募集には、すでに応募しています。',
+  notReapplicable: 'この募集には、もう応募できません。',
+  attemptLimit: `同じ募集への応募は、合計${MAX_ATTEMPTS}回までです。`,
+  notAccepting: '受付が終わったため、応募できませんでした。',
+  rateLimited: '応募の回数の上限（1日20件）に達しました。時間をおいてお試しください。',
   // ブロックで断った場合。理由は示さない（docs/11の3-1）
-  notAllowed: '申請できません',
+  notAllowed: '応募できません',
   notFound: 'この募集は見つかりませんでした。',
 };
 
-/** 参加の申請。結果は同じ画面に示す（docs/11の追加-09）。 */
+/** 応募。結果は同じ画面に示す（docs/11の追加-09）。 */
 function useApply(eventId: string, onChanged: () => void): ApplyControl {
   const repository = useApplicationRepository();
   const [submitting, setSubmitting] = useState(false);
@@ -456,12 +521,12 @@ function useApply(eventId: string, onChanged: () => void): ApplyControl {
     setError(null);
     try {
       const result = await repository.applyToEvent(eventId);
-      if (result.status === 'applied') toast('参加を申請しました。');
+      if (result.status === 'applied') toast('応募しました。');
       else setError(APPLY_ERRORS[result.reason]);
-      // 申請の状態や残り枠が変わるため、読み込み直す
+      // 応募の状態や残り枠が変わるため、読み込み直す
       onChanged();
     } catch {
-      setError('申請できませんでした。通信の状態を確認して、もう一度お試しください。');
+      setError('応募できませんでした。通信の状態を確認して、もう一度お試しください。');
     } finally {
       setSubmitting(false);
     }
@@ -479,7 +544,7 @@ function GuestActions({ eventId }: GuestActionsProps) {
   return (
     <div className="flex flex-col gap-2">
       {/* ログインした後は、この画面に戻る（docs/11の追加-10） */}
-      <ButtonLink to={loginPath(`/events/${eventId}`)}>ログインして申請する</ButtonLink>
+      <ButtonLink to={loginPath(`/events/${eventId}`)}>ログインして応募する</ButtonLink>
       <ButtonLink to="/signup" variant="secondary">
         新規登録
       </ButtonLink>

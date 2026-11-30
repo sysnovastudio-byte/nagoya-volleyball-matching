@@ -1,5 +1,5 @@
 -- =====================================================================
--- 01_tables.sql：MVP（限定公開）の表（docs/06 の14-1 の12個）
+-- 01_tables.sql：MVP（限定公開）の表（docs/06 の14-1 の13個。event_photos を加えた【2026-11-30 ユーザーの決定】）
 --
 -- 宣言的スキーマ（docs/13 の2-1）。このファイルを正とし、
 -- `supabase db schema declarative sync` で supabase/migrations/ に移行を作る。
@@ -201,6 +201,14 @@ create table public.events (
   -- 参加費（円）0〜50,000（4-3）
   fee integer not null
     constraint events_fee_check check (fee between 0 and 50000),
+  -- サークルのホームページ。任意。https だけ、500文字まで（4-3）【2026-11-30 ユーザーの決定】
+  -- 利用者名・パスワードを含むURL（https://名前@…）は行き先を偽れるため、@ を含むホスト部を断る。
+  -- ホスト部には「.」が1つ以上要る。画面の判定（frontend の checkWebsiteUrl）と同じ条件
+  website_url text
+    constraint events_website_url_check check (
+      char_length(website_url) <= 500
+      and website_url ~ '^https://[^[:space:]/?#@]+\.[^[:space:]/?#@]+([/?#][^[:space:]]*)?$'
+    ),
   -- open（受付中）/ cancelled（中止）。MVPに closed はない（4-3、14-1、M-03）
   status text not null default 'open'
     constraint events_status_check check (status in ('open', 'cancelled')),
@@ -271,6 +279,65 @@ alter table public.event_locations enable row level security;
 
 
 -- ---------------------------------------------------------------------
+-- event_photos（06の4-20、7-1）【2026-11-30 ユーザーの決定】
+-- 募集の写真。1件に3枚まで、人物も可。載せる人が「写っている人の同意を得ています」を確かめる。
+-- ファイルは Storage の非公開バケット event-photos に置き、この表はその記録（7-1）。期限付きURLで示す。
+-- 保存は JPEG だけ。1枚ごとに、本体（長い辺1600px）と小さい版（320px、一覧のカード用）を置く。
+-- 縮小と位置情報など（EXIF）の削除は画面で行い、Supabase に接続するときに Edge Functions でも
+-- 描き直して消す（docs/13 の PR 3）。形式・容量はバケットの設定（supabase/config.toml、PR 0）でも制限する
+-- ファイルの削除：主催者の退会・未認証アカウントの削除ではすぐ消す。管理者の非表示では、
+-- 通報の控えと同じ期間（1年）残してから消す（06の4-20）
+-- MVPでは作成後に変更しない（M-02。差し替えは編集を入れるときに決める）
+-- ---------------------------------------------------------------------
+create table public.event_photos (
+  -- 主キー。ファイルの名前にも使う（7章）
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null,
+  -- 主催者。events から複製し、変更しない。Storage のポリシーで主催者を確かめるのに使う
+  host_id uuid not null,
+  -- 並び順。1〜3。3枚までを一意制約と合わせてDBで保証する
+  sort_order smallint not null
+    constraint event_photos_sort_order_check check (sort_order between 1 and 3),
+  -- バケットの中の置き場所。<event_id>/<id>.jpg に限る（保存は JPEG だけ【2026-11-30 ユーザーの決定】）
+  storage_path text not null,
+  -- 大きさ。2MBまで（7章）
+  byte_size integer not null
+    constraint event_photos_byte_size_check check (byte_size between 1 and 2097152),
+  -- 縮小後の大きさ。長い辺は1600px まで（画面の縮小と同じ）
+  width smallint not null
+    constraint event_photos_width_check check (width between 1 and 1600),
+  height smallint not null
+    constraint event_photos_height_check check (height between 1 and 1600),
+  -- 小さい版（一覧のカード用）の置き場所。<event_id>/<id>_thumb.jpg に限る【2026-11-30 ユーザーの決定】
+  thumbnail_path text not null,
+  -- 小さい版の大きさ。長い辺は320px まで
+  thumbnail_byte_size integer not null
+    constraint event_photos_thumbnail_byte_size_check
+      check (thumbnail_byte_size between 1 and 2097152),
+  thumbnail_width smallint not null
+    constraint event_photos_thumbnail_width_check check (thumbnail_width between 1 and 320),
+  thumbnail_height smallint not null
+    constraint event_photos_thumbnail_height_check check (thumbnail_height between 1 and 320),
+  -- 「写っている人の同意を得ています」を確かめた日時。必須
+  consent_confirmed_at timestamptz not null,
+  created_at timestamptz not null default now(),
+
+  -- 主催者のなりすましを防ぐ複合外部キー（4-5 と同じ形）
+  constraint event_photos_event_host_fkey
+    foreign key (event_id, host_id) references public.events (id, host_id),
+  constraint event_photos_sort_order_unique unique (event_id, sort_order),
+  constraint event_photos_storage_path_check
+    check (storage_path = event_id::text || '/' || id::text || '.jpg'),
+  constraint event_photos_thumbnail_path_check
+    check (thumbnail_path = event_id::text || '/' || id::text || '_thumb.jpg')
+);
+-- 募集ごとの写真は (event_id, sort_order) の一意制約のインデックスで引く。
+-- 置き場所は id から決まるため、置き場所の一意は主キーで保たれる
+
+alter table public.event_photos enable row level security;
+
+
+-- ---------------------------------------------------------------------
 -- event_participants（06の4-5、14-1・14-2）
 -- 参加申請・参加状態。申請の履歴を兼ねる（M-14、14-2）
 -- ---------------------------------------------------------------------
@@ -306,6 +373,11 @@ create table public.event_participants (
     )),
   -- 取り下げた日時（4-5）
   retracted_at timestamptz,
+  -- 本人が「応募一覧」から削除した日時（4-5）【2026-11-30 ユーザーの決定】
+  -- 行は消さず、本人の一覧（get_my_participations）だけから隠す。主催者の応募者一覧・回数の数え方は変えない。
+  -- 削除できるのは rejected・cancelled・retracted・revoked と、終了・中止・非表示の募集の行。
+  -- 募集の終了は日時で決まるため CHECK では表せず、関数（hide_my_participation、docs/13 の PR 4）で検証する
+  hidden_by_user_at timestamptz,
   updated_at timestamptz not null default now(),
 
   -- 主催者のなりすましを防ぐ複合外部キー（4-5）
@@ -471,6 +543,10 @@ create table public.notifications (
   -- 重複防止の鍵（4-11、5-13）
   dedupe_key text not null,
   read_at timestamptz,
+  -- 本人が削除した日時（4-11）【2026-11-30 ユーザーの決定】
+  -- 行を消すと重複防止の鍵（dedupe_key）も消え、同じ通知が再び作られ得るため、行は残して本人に返さない。
+  -- 90日の削除（14-6）は、この列によらず created_at で行う
+  deleted_at timestamptz,
   created_at timestamptz not null default now(),
 
   -- 種類ごとに必要な列（4-11 の表）。どの種類も event_id は必須
@@ -486,8 +562,9 @@ create table public.notifications (
 
 -- 通知一覧（6-6）
 create index notifications_user_created_idx on public.notifications (user_id, created_at);
--- 未読の件数（6-6）
-create index notifications_unread_idx on public.notifications (user_id) where read_at is null;
+-- 未読の件数（6-6）。削除した通知は数えない
+create index notifications_unread_idx on public.notifications (user_id)
+  where read_at is null and deleted_at is null;
 -- 期限後の削除（6-6、14-6 の90日）
 create index notifications_created_idx on public.notifications (created_at);
 

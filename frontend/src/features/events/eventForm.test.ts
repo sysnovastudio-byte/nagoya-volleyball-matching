@@ -31,6 +31,9 @@ const VALID: EventFormValues = {
   address: 'ダミー住所A（架空）',
   venueName: '',
   note: '',
+  websiteUrl: '',
+  photos: [],
+  photoConsent: false,
 };
 
 function errorsOf(overrides: Partial<EventFormValues>) {
@@ -61,6 +64,9 @@ describe('入力の検証', () => {
         capacity: 12,
         fee: 500,
         location: { address: 'ダミー住所A（架空）', venueName: null, note: null },
+        websiteUrl: null,
+        photos: [],
+        photoConsent: false,
       },
     });
   });
@@ -246,6 +252,7 @@ describe('過去の募集からの複製', () => {
     fee: 500,
     hostNickname: 'そら',
     state: 'ended',
+    thumbnailUrl: null,
   };
   const SCHEDULE = { date: '2026-12-05', startTime: '', endTime: '' };
 
@@ -266,6 +273,9 @@ describe('過去の募集からの複製', () => {
       address: 'ダミー住所',
       venueName: '体育館',
       note: '',
+      websiteUrl: '',
+      photos: [],
+      photoConsent: false,
     });
   });
 

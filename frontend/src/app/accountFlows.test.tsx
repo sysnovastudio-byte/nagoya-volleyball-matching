@@ -211,7 +211,7 @@ describe('退会（SCR-017）', () => {
     const effects = await screen.findByRole('region', { name: '退会すると' });
     expect(effects).toHaveTextContent('開催場所住所を、すべて削除します');
     expect(effects).toHaveTextContent('「退会したユーザー」として残ります');
-    expect(effects).toHaveTextContent('参加2件、承認待ちの申請1件');
+    expect(effects).toHaveTextContent('参加2件、承認待ちの応募1件');
 
     await user.click(screen.getByRole('button', { name: '退会する' }));
     expect(screen.getByText('パスワードを入力してください。')).toBeInTheDocument();
@@ -280,10 +280,9 @@ describe('退会（SCR-017）', () => {
         name: '利用停止中は、この画面から退会できません',
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'プライバシーポリシー' })).toHaveAttribute(
-      'href',
-      '/privacy',
-    );
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'プライバシーポリシー' }),
+    ).toHaveAttribute('href', '/privacy');
     expect(screen.queryByRole('button', { name: '退会する' })).not.toBeInTheDocument();
   });
 
@@ -376,11 +375,15 @@ describe('利用規約（SCR-023）・プライバシーポリシー（SCR-024�
     const user = userEvent.setup();
     renderApp('/terms');
 
-    await user.click(await screen.findByRole('link', { name: 'プライバシーポリシー' }));
+    await user.click(
+      within(await screen.findByRole('main')).getByRole('link', { name: 'プライバシーポリシー' }),
+    );
     expect(
       await screen.findByRole('heading', { level: 1, name: 'プライバシーポリシー' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '利用規約' })).toHaveAttribute('href', '/terms');
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: '利用規約' }),
+    ).toHaveAttribute('href', '/terms');
   });
 
   it('設定から、規約等へ移れる', async () => {

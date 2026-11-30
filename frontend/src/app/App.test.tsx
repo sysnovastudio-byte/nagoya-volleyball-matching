@@ -28,6 +28,9 @@ const EVENT: EventDetail = {
   isHost: false,
   myApplication: null,
   hostSummary: null,
+  websiteUrl: null,
+  photos: [],
+  thumbnailUrl: null,
 };
 
 /** 未ログインのまま変わらない窓口。 */
@@ -47,7 +50,7 @@ const guestAuth: AuthRepository = {
 
 function createRepository(overrides: Partial<EventRepository> = {}): EventRepository {
   return {
-    listEvents: () => Promise.resolve({ items: [EVENT], nextCursor: null }),
+    listEvents: () => Promise.resolve({ items: [EVENT], total: 1 }),
     getEvent: (id) => Promise.resolve(id === EVENT.id ? EVENT : null),
     getLocation: () => Promise.resolve(null),
     createEvent: () => Promise.reject(new Error('使わない')),
@@ -75,7 +78,7 @@ describe('募集一覧', () => {
     const link = await screen.findByRole('link', { name: EVENT.title });
     const card = link.closest('article');
     if (!card) throw new Error('募集のカードがありません。');
-    expect(within(card).getByText('受付中')).toBeInTheDocument();
+    expect(within(card).getByText('募集中')).toBeInTheDocument();
     expect(within(card).getByText('残り3／12人')).toBeInTheDocument();
 
     await user.click(link);
@@ -86,7 +89,7 @@ describe('募集一覧', () => {
   it('募集がない場合の案内を表示する', async () => {
     renderApp(
       '/',
-      createRepository({ listEvents: () => Promise.resolve({ items: [], nextCursor: null }) }),
+      createRepository({ listEvents: () => Promise.resolve({ items: [], total: 0 }) }),
     );
 
     expect(await screen.findByText('募集はまだありません')).toBeInTheDocument();
@@ -97,7 +100,7 @@ describe('募集一覧', () => {
     const list = vi
       .fn<EventRepository['listEvents']>()
       .mockRejectedValueOnce(new Error('失敗'))
-      .mockResolvedValue({ items: [EVENT], nextCursor: null });
+      .mockResolvedValue({ items: [EVENT], total: 1 });
     renderApp('/', createRepository({ listEvents: list }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('募集を読み込めませんでした');
@@ -106,20 +109,30 @@ describe('募集一覧', () => {
     expect(await screen.findByRole('link', { name: EVENT.title })).toBeInTheDocument();
   });
 
-  it('続きを読み込める', async () => {
+  it('1ページ10件で分け、ページを選ぶと条件を残したまま次のページを読み込む', async () => {
     const user = userEvent.setup();
-    const next = { ...EVENT, id: 'event-2', title: '続きの募集' };
+    const next = { ...EVENT, id: 'event-2', title: '2ページ目の募集' };
     const list = vi
       .fn<EventRepository['listEvents']>()
-      .mockResolvedValueOnce({ items: [EVENT], nextCursor: EVENT.id })
-      .mockResolvedValueOnce({ items: [next], nextCursor: null });
-    renderApp('/', createRepository({ listEvents: list }));
+      .mockResolvedValueOnce({ items: [EVENT], total: 11 })
+      .mockResolvedValueOnce({ items: [next], total: 11 });
+    renderApp('/?city=toyohashi', createRepository({ listEvents: list }));
 
-    await user.click(await screen.findByRole('button', { name: '続きを読み込む' }));
+    const pages = await screen.findByRole('navigation', { name: 'ページ' });
+    expect(within(pages).getByText('1').closest('[aria-current="page"]')).not.toBeNull();
+    await user.click(within(pages).getByRole('link', { name: 'ページ2' }));
 
     expect(await screen.findByRole('link', { name: next.title })).toBeInTheDocument();
-    expect(list).toHaveBeenLastCalledWith(EVENT.id, EMPTY_FILTER);
-    expect(screen.queryByRole('button', { name: '続きを読み込む' })).not.toBeInTheDocument();
+    expect(list).toHaveBeenLastCalledWith({
+      filter: { ...EMPTY_FILTER, municipality: 'toyohashi' },
+      page: 2,
+    });
+  });
+
+  it('1ページに収まる場合は、ページの選択を出さない', async () => {
+    renderApp('/', createRepository());
+    await screen.findByRole('link', { name: EVENT.title });
+    expect(screen.queryByRole('navigation', { name: 'ページ' })).not.toBeInTheDocument();
   });
 
   it('受付中と満員は、札と残り枠の文字で分けて示す', async () => {
@@ -133,14 +146,14 @@ describe('募集一覧', () => {
     renderApp(
       '/',
       createRepository({
-        listEvents: () => Promise.resolve({ items: [EVENT, full], nextCursor: null }),
+        listEvents: () => Promise.resolve({ items: [EVENT, full], total: 2 }),
       }),
     );
 
     const openCard = (await screen.findByRole('link', { name: EVENT.title })).closest('article');
     const fullCard = screen.getByRole('link', { name: full.title }).closest('article');
     if (!openCard || !fullCard) throw new Error('募集のカードがありません');
-    expect(within(openCard).getByText('受付中')).toBeInTheDocument();
+    expect(within(openCard).getByText('募集中')).toBeInTheDocument();
     expect(within(openCard).getByText('残り3／12人')).toBeInTheDocument();
     expect(within(fullCard).getByText('満員')).toBeInTheDocument();
     expect(within(fullCard).getByText('満員（募集12人）')).toBeInTheDocument();
@@ -172,7 +185,7 @@ describe('募集詳細（未ログイン）', () => {
   it('受付中は、ログインと新規登録へ移動できる。ログイン後の戻り先を付ける', async () => {
     renderApp('/events/event-1');
 
-    const links = await screen.findAllByRole('link', { name: 'ログインして申請する' });
+    const links = await screen.findAllByRole('link', { name: 'ログインして応募する' });
     for (const link of links) {
       expect(link).toHaveAttribute('href', '/login?next=%2Fevents%2Fevent-1');
     }
@@ -183,33 +196,33 @@ describe('募集詳細（未ログイン）', () => {
     renderApp('/events/event-1', createRepository({ getLocation }));
 
     await screen.findByRole('heading', { level: 1, name: EVENT.title });
-    expect(screen.queryByRole('link', { name: '申請者を見る' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '応募者を見る' })).not.toBeInTheDocument();
     expect(getLocation).not.toHaveBeenCalled();
   });
 
   it.each([
     ['closed', '受付は終了しました。'],
-    ['ongoing', '開催中のため、申請できません。'],
-  ] as const)('%s では申請の操作を出さず、理由を示す', async (state, reason) => {
+    ['ongoing', '開催中のため、応募できません。'],
+  ] as const)('%s では応募の操作を出さず、理由を示す', async (state, reason) => {
     renderApp(
       '/events/event-1',
       createRepository({ getEvent: () => Promise.resolve({ ...EVENT, state }) }),
     );
 
     expect((await screen.findAllByText(reason)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('link', { name: 'ログインして申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'ログインして応募する' })).not.toBeInTheDocument();
   });
 
-  it('満員でも、主催者が判断することを添えて申請の操作を出す', async () => {
+  it('満員でも、主催者が判断することを添えて応募の操作を出す', async () => {
     renderApp(
       '/events/event-1',
       createRepository({ getEvent: () => Promise.resolve({ ...EVENT, state: 'full' }) }),
     );
 
     expect(
-      (await screen.findAllByText('満員です。申請すると主催者が判断します。')).length,
+      (await screen.findAllByText('満員です。応募すると主催者が判断します。')).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: 'ログインして申請する' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'ログインして応募する' }).length).toBeGreaterThan(0);
   });
 
   it('見られない募集は、ページがない場合と同じ表示にする', async () => {

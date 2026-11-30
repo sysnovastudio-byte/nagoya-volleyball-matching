@@ -33,7 +33,7 @@ export interface DevDatabase {
   events: DevEventRecord[];
   /** 募集のIDごとの住所（docs/06の4-4の event_locations） */
   locations: Map<string, EventLocation>;
-  /** 申請（docs/06の4-5の event_participants） */
+  /** 応募（docs/06の4-5の event_participants） */
   applications: DevApplicationRecord[];
   /** 募集の作成の記録。回数の上限に使う（docs/06の4-16の rate_limit_events） */
   eventCreations: { userId: string; at: Date }[];
@@ -104,7 +104,7 @@ export function findDevMember(db: DevDatabase, userId: string | null) {
 }
 
 /**
- * どちらか一方でも相手をブロックしているか（docs/06の5-3）。送信・会話の開始・申請は双方向に断る。
+ * どちらか一方でも相手をブロックしているか（docs/06の5-3）。送信・会話の開始・応募は双方向に断る。
  * 本番ではブロックの判定関数を利用者から直接呼べない。結果を画面に返さず、断る理由にも示さない。
  */
 export function isBlockedBetween(db: DevDatabase, userId: string, otherId: string) {

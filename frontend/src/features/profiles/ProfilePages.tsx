@@ -41,7 +41,7 @@ function toPublic(profile: MyProfile): PublicProfile {
   return { userId, isWithdrawn: false, nickname, experienceLevel, bio, ageGroup, gender };
 }
 
-/** ほかの人のプロフィール。申請者一覧などから移る。 */
+/** ほかの人のプロフィール。応募者一覧などから移る。 */
 export function UserProfilePage() {
   const { userId = '' } = useParams();
   const repository = useProfileRepository();
@@ -126,7 +126,7 @@ function NoProfile() {
   useDocumentTitle('プロフィール');
   return (
     <StatusMessage title="プロフィールが登録されていません" headingLevel="h1">
-      <p>ニックネームと経験レベルを登録すると、募集への申請や作成ができます。</p>
+      <p>ニックネームと経験レベルを登録すると、募集への応募や作成ができます。</p>
       <ButtonLink to="/profile/edit">プロフィールを登録する</ButtonLink>
       <SettingsEntry />
     </StatusMessage>

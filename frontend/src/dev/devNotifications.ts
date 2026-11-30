@@ -10,11 +10,16 @@ export interface DevNotificationRecord {
   userId: string;
   type: NotificationType;
   eventId: string;
-  /** 申請に関する通知だけ。募集の中止・非表示は null */
+  /** 応募に関する通知だけ。募集の中止・非表示は null */
   participantId: string | null;
   /** 重複防止の鍵（docs/06の5-13）。受け取る人ごとに一意 */
   dedupeKey: string;
   readAt: Date | null;
+  /**
+   * 本人が削除した日時（2026-11-30 ユーザーの決定）。行は残し、本人に返さない。
+   * 行を消すと重複防止の鍵（dedupeKey）も消え、同じ通知が再び作られ得るため
+   */
+  deletedAt: Date | null;
   createdAt: Date;
 }
 
@@ -26,7 +31,7 @@ interface NotificationStore {
   notifications: DevNotificationRecord[];
 }
 
-/** 申請の状態の変化による通知と、鍵の末尾（docs/06の5-13）。 */
+/** 応募の状態の変化による通知と、鍵の末尾（docs/06の5-13）。 */
 const PARTICIPANT_NOTIFICATIONS = {
   application_received: 'applied',
   participation_cancelled: 'cancelled',
@@ -37,13 +42,16 @@ const PARTICIPANT_NOTIFICATIONS = {
 
 export type ParticipantNotificationType = keyof typeof PARTICIPANT_NOTIFICATIONS;
 
-/** 主催者が受け取る種類。ほかは申請した本人が受け取る。 */
+/** 主催者が受け取る種類。ほかは応募した本人が受け取る。 */
 const TO_HOST: readonly ParticipantNotificationType[] = [
   'application_received',
   'participation_cancelled',
 ];
 
-function add(store: NotificationStore, record: Omit<DevNotificationRecord, 'id' | 'readAt'>): void {
+function add(
+  store: NotificationStore,
+  record: Omit<DevNotificationRecord, 'id' | 'readAt' | 'deletedAt'>,
+): void {
   // 退会した人（見つからない人）には作らない（docs/06の5-13）
   if (!store.users.some((user) => user.id === record.userId)) return;
   // 同じ受け取る人・同じ鍵があれば、何もしない（docs/06の4-11の一意制約）
@@ -58,11 +66,12 @@ function add(store: NotificationStore, record: Omit<DevNotificationRecord, 'id' 
     ...record,
     id: `dev-notification-${store.notifications.length + 1}`,
     readAt: null,
+    deletedAt: null,
   });
 }
 
 /**
- * 【開発専用】申請の状態の変化を通知する。本番では、状態を変える関数と同じトランザクションで作る（docs/06の5-13）。
+ * 【開発専用】応募の状態の変化を通知する。本番では、状態を変える関数と同じトランザクションで作る（docs/06の5-13）。
  * 取り下げは、主催者に通知しない（docs/11の2-2）ため、ここに種類がない。
  */
 export function notifyParticipantChange(
@@ -142,7 +151,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** 帯で選べる利用者に、最初から届いている架空の通知。種類ごとの表示を確かめるためのもの。 */
 const SEEDS: {
   eventId: string;
-  /** 申請に関する通知は、この人の申請。非表示の通知は受け取る人 */
+  /** 応募に関する通知は、この人の応募。非表示の通知は受け取る人 */
   userId: string;
   type: NotificationType;
   hoursAgo: number;
@@ -195,7 +204,7 @@ export function createDevNotifications(
       const application = store.applications.find(
         (item) => item.eventId === seed.eventId && item.userId === seed.userId,
       );
-      if (!application) throw new Error(`${seed.eventId} の申請がありません。`);
+      if (!application) throw new Error(`${seed.eventId} の応募がありません。`);
       notifyParticipantChange(
         target,
         application,

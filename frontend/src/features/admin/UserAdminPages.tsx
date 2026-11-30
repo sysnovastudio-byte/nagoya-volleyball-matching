@@ -202,7 +202,7 @@ interface FormProps {
 
 /**
  * 利用停止（SAFE-05）。理由の分類と補足が必須（docs/11の4-2）。
- * 開催開始前の参加・申請を取り消し、主催する開催前の募集を必ず中止する（M-03）。解除しても戻らない。
+ * 開催開始前の参加・応募を取り消し、主催する開催前の募集を必ず中止する（M-03）。解除しても戻らない。
  */
 function SuspendForm({ user, name, reportId, onChanged }: FormProps & { reportId: string | null }) {
   const repository = useAdminRepository();
@@ -235,7 +235,7 @@ function SuspendForm({ user, name, reportId, onChanged }: FormProps & { reportId
       if (result.status === 'done') {
         const { cancelledParticipations, retractedApplications, cancelledEvents } = result.impact;
         toast(
-          `${name}さんを利用停止にしました。参加のキャンセル${cancelledParticipations}件・申請の取り下げ${retractedApplications}件・募集の中止${cancelledEvents}件。`,
+          `${name}さんを利用停止にしました。参加のキャンセル${cancelledParticipations}件・応募の取り下げ${retractedApplications}件・募集の中止${cancelledEvents}件。`,
         );
         setConfirming(false);
       } else {
@@ -266,7 +266,7 @@ function SuspendForm({ user, name, reportId, onChanged }: FormProps & { reportId
           をキャンセルし、主催者へ通知します（停止のことは伝えません）。
         </li>
         <li>
-          承認待ちの申請 <strong className="text-ink">{impact.retractedApplications}件</strong>
+          承認待ちの応募 <strong className="text-ink">{impact.retractedApplications}件</strong>
           を取り下げます。
         </li>
         <li>

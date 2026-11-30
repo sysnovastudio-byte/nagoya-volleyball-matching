@@ -148,11 +148,11 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
     expect(link).toHaveAttribute('href', '/report/event/dev-beginner-afternoon');
 
     switchUser(B);
-    await screen.findAllByRole('link', { name: '申請者を見る' });
+    await screen.findAllByRole('link', { name: '応募者を見る' });
     expect(screen.queryByRole('link', { name: 'この募集を通報する' })).not.toBeInTheDocument();
 
     switchUser(null);
-    await screen.findAllByRole('link', { name: 'ログインして申請する' });
+    await screen.findAllByRole('link', { name: 'ログインして応募する' });
     expect(screen.queryByRole('link', { name: 'この募集を通報する' })).not.toBeInTheDocument();
   });
 
@@ -173,10 +173,9 @@ describe('管理者・利用停止中の人（docs/11の4-1・4-2）', () => {
       await screen.findByRole('heading', { level: 1, name: '利用停止中です' }),
     ).toBeInTheDocument();
     // 問い合わせ先は、プライバシーポリシー（SCR-024）に示す
-    expect(screen.getByRole('link', { name: 'プライバシーポリシー' })).toHaveAttribute(
-      'href',
-      '/privacy',
-    );
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'プライバシーポリシー' }),
+    ).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: '設定（ログアウト）へ' })).toHaveAttribute(
       'href',
       '/settings',
@@ -188,18 +187,18 @@ describe('管理者・利用停止中の人（docs/11の4-1・4-2）', () => {
     expect(screen.queryByRole('navigation', { name: '主な移動' })).not.toBeInTheDocument();
   });
 
-  it('利用停止中の人は、募集を見られるが申請・質問・通報はできない', async () => {
+  it('利用停止中の人は、募集を見られるが応募・質問・通報はできない', async () => {
     renderApp('/events/dev-beginner-afternoon', { userId: SUSPENDED });
 
     expect(
-      (await screen.findAllByText('利用停止中のため、申請・質問などの操作はできません。')).length,
+      (await screen.findAllByText('利用停止中のため、応募・質問などの操作はできません。')).length,
     ).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: '参加を申請する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '応募する' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '主催者に質問する' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'この募集を通報する' })).not.toBeInTheDocument();
   });
 
-  it('管理者は、一般の画面の代わりに案内を示し、申請できない', async () => {
+  it('管理者は、一般の画面の代わりに案内を示し、応募できない', async () => {
     renderApp('/conversations', { userId: ADMIN });
 
     expect(
@@ -209,13 +208,13 @@ describe('管理者・利用停止中の人（docs/11の4-1・4-2）', () => {
     expect(screen.queryByRole('navigation', { name: '主な移動' })).not.toBeInTheDocument();
   });
 
-  it('管理者は、募集の詳細で申請できない', async () => {
+  it('管理者は、募集の詳細で応募できない', async () => {
     renderApp('/events/dev-beginner-afternoon', { userId: ADMIN });
 
     expect(
       (
         await screen.findAllByText(
-          '管理用のアカウントでは、申請・質問などの一般の操作はできません。',
+          '管理用のアカウントでは、応募・質問などの一般の操作はできません。',
         )
       ).length,
     ).toBeGreaterThan(0);

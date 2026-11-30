@@ -92,7 +92,7 @@ const LEVEL_LABELS: Record<TargetLevel, string> = {
 };
 
 const STATE_LABELS: Record<EventState, string> = {
-  open: '受付中',
+  open: '募集中',
   full: '満員',
   closed: '受付終了',
   ongoing: '開催中',
