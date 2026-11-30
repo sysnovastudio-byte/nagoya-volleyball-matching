@@ -53,4 +53,9 @@ export interface NotificationRepository {
   countUnread(): Promise<number>;
   /** 自分の通知を既読にする。他人の通知のIDは無視する */
   markRead(notificationIds: string[]): Promise<void>;
+  /**
+   * 自分の通知を削除する（2026-11-30 ユーザーの決定）。本番は delete_notification（docs/13の PR 7）。
+   * 他人の通知・ない通知は notFound（どちらかを区別しない）
+   */
+  deleteMine(notificationId: string): Promise<{ status: 'deleted' } | { status: 'notFound' }>;
 }

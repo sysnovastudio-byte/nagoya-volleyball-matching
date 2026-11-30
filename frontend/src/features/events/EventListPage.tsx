@@ -17,11 +17,28 @@ import {
   type EventFilter,
 } from './eventFilter';
 import { municipalityLabel, stateLabel, wardLabel } from './format';
+import { EVENT_LIMITS } from './eventRules';
 import { HeroBand } from './HeroBand';
+import { Pagination } from './Pagination';
 import { useEventRepository } from './repositoryContext';
 import { useEventList } from './useEventList';
 
 const SKELETON_COUNT = 3;
+
+/** ページの番号を入れるアドレスの項目。1ページ目は付けない。 */
+const PAGE_PARAM = 'page';
+
+function pageFromParams(params: URLSearchParams) {
+  const value = Number(params.get(PAGE_PARAM));
+  return Number.isInteger(value) && value >= 1 ? value : 1;
+}
+
+function listHref(filter: EventFilter, page: number) {
+  const params = filterToParams(filter);
+  if (page > 1) params.set(PAGE_PARAM, String(page));
+  const query = params.toString();
+  return query ? `/?${query}` : '/';
+}
 
 /**
  * SCR-005 ホーム・募集一覧（EVT-02）と絞り込み（EVT-05）。
@@ -34,6 +51,7 @@ export function EventListPage() {
   const isPc = useMediaQuery(PC_QUERY);
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = filterFromParams(searchParams);
+  const page = pageFromParams(searchParams);
   const [panelOpen, setPanelOpen] = useState(false);
   const count = activeFilterCount(filter);
 
@@ -111,8 +129,9 @@ export function EventListPage() {
               {panel}
             </aside>
             <EventList
-              key={filterKey(filter)}
+              key={`${filterKey(filter)}:${String(page)}`}
               filter={filter}
+              page={page}
               onClear={() => {
                 apply(EMPTY_FILTER);
               }}
@@ -120,8 +139,9 @@ export function EventListPage() {
           </div>
         ) : (
           <EventList
-            key={filterKey(filter)}
+            key={`${filterKey(filter)}:${String(page)}`}
             filter={filter}
+            page={page}
             onClear={() => {
               apply(EMPTY_FILTER);
             }}
@@ -177,8 +197,14 @@ function FilterSummary({ filter, onClear }: { filter: EventFilter; onClear: () =
   );
 }
 
-function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => void }) {
-  const { state, retry, loadMore } = useEventList(filter);
+interface EventListProps {
+  filter: EventFilter;
+  page: number;
+  onClear: () => void;
+}
+
+function EventList({ filter, page, onClear }: EventListProps) {
+  const { state, retry } = useEventList(filter, page);
 
   if (state.status === 'loading') return <EventListSkeleton />;
 
@@ -187,6 +213,23 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
       <StatusMessage title="募集を読み込めませんでした" role="alert">
         <p>通信の状態を確認して、もう一度お試しください。</p>
         <Button onClick={retry}>もう一度読み込む</Button>
+      </StatusMessage>
+    );
+  }
+
+  const pageCount = Math.ceil(state.total / EVENT_LIMITS.pageSize);
+  // ページ分けは絞り込みの条件の下に置く（2026-11-30 ユーザーの決定）
+  const pagination = (
+    <Pagination page={page} pageCount={pageCount} hrefFor={(value) => listHref(filter, value)} />
+  );
+
+  // 募集が減って、開いたページがなくなった場合
+  if (state.items.length === 0 && state.total > 0) {
+    return (
+      <StatusMessage title="このページに募集はありません">
+        <ButtonLink to={listHref(filter, 1)} variant="secondary">
+          1ページ目へ
+        </ButtonLink>
       </StatusMessage>
     );
   }
@@ -212,6 +255,11 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
 
   return (
     <>
+      {pagination}
+      <p className="sr-only" role="status">
+        {state.total}件のうち、{(page - 1) * EVENT_LIMITS.pageSize + 1}〜
+        {(page - 1) * EVENT_LIMITS.pageSize + state.items.length}件目
+      </p>
       <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
         {state.items.map((event) => (
           <li key={event.id}>
@@ -219,20 +267,6 @@ function EventList({ filter, onClear }: { filter: EventFilter; onClear: () => vo
           </li>
         ))}
       </ul>
-      {state.nextCursor !== null && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          {state.more === 'error' && <p role="alert">続きを読み込めませんでした。</p>}
-          <Button
-            variant="text"
-            disabled={state.more === 'loading'}
-            onClick={() => {
-              void loadMore();
-            }}
-          >
-            {state.more === 'loading' ? '読み込んでいます' : '続きを読み込む'}
-          </Button>
-        </div>
-      )}
     </>
   );
 }

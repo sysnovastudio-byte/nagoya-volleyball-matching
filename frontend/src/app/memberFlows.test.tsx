@@ -962,10 +962,15 @@ describe('募集と応募', () => {
     await waitFor(() => {
       expect(item).toHaveTextContent('キャンセル');
     });
-    expect(within(item).queryByRole('button')).not.toBeInTheDocument();
+    // キャンセルした応募は、一覧から削除する操作だけを出す（2026-11-30 ユーザーの決定）
+    expect(
+      within(item)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['一覧から削除する']);
   });
 
-  it('キャンセル・取り下げの応募には、操作を出さない', async () => {
+  it('キャンセル・取り下げの応募には、一覧からの削除のほかの操作を出さない', async () => {
     renderApp('/activity', { userId: 'dev-user-a' });
 
     const section = await screen.findByRole('region', { name: '応募一覧' });
@@ -974,7 +979,11 @@ describe('募集と応募', () => {
     );
     if (!item) throw new Error('応募がありません。');
     expect(item).toHaveTextContent('キャンセル');
-    expect(within(item).queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      within(item)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['一覧から削除する']);
   });
 
   it('主催した募集と人数を示し、応募者一覧へ移れる', async () => {

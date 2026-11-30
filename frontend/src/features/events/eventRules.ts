@@ -16,6 +16,12 @@ export const EVENT_LIMITS = {
   maxDurationHours: 24,
   /** 直近24時間に作成できる件数（DB-05） */
   dailyCreateLimit: 5,
+  /** 募集一覧の1ページの件数（2026-11-30 ユーザーの決定） */
+  pageSize: 10,
+  /** ホームページのURLの長さ */
+  websiteUrlMax: 500,
+  /** 写真の枚数（2026-11-30 ユーザーの決定） */
+  photosMax: 3,
 } as const;
 
 /**
@@ -143,7 +149,9 @@ export type EventField =
   | 'belongings'
   | 'address'
   | 'venueName'
-  | 'note';
+  | 'note'
+  | 'websiteUrl'
+  | 'photos';
 
 export type EventFieldErrors = Partial<Record<EventField, string>>;
 
@@ -239,5 +247,49 @@ export function checkEventInput(input: CreateEventInput, now: Date): EventFieldE
   set('address', checkText(input.location.address, EVENT_LIMITS.addressMax, true));
   set('venueName', checkText(input.location.venueName, EVENT_LIMITS.venueNameMax, false));
   set('note', checkText(input.location.note, EVENT_LIMITS.noteMax, false));
+  set('websiteUrl', checkWebsiteUrl(input.websiteUrl));
+  set('photos', checkPhotos(input.photos.length, input.photoConsent));
   return errors;
+}
+
+/**
+ * ホームページのURL（2026-11-30 ユーザーの決定）。https だけを受け付ける。
+ * 利用者名・パスワードを含むURL（https://名前@…）は、行き先を偽れるため断る。
+ * DBでも同じ条件を CHECK で守る（supabase/schemas/01_tables.sql の events.website_url）。
+ */
+export function checkWebsiteUrl(value: string | null): string | undefined {
+  if (value === null) return undefined;
+  if (value.length > EVENT_LIMITS.websiteUrlMax) {
+    return `${EVENT_LIMITS.websiteUrlMax}文字以内で入力してください。`;
+  }
+  const url = parseWebsiteUrl(value);
+  if (!url) return '「https://」で始まるURLを入力してください。';
+  return undefined;
+}
+
+/** 受け付けるURLなら URL を返す。 */
+export function parseWebsiteUrl(value: string): URL | null {
+  if (!/^https:\/\/[^\s/?#@]+(?:[/?#]\S*)?$/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) {
+      return null;
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** 表示に使うドメイン名。先頭の「www.」は省く。 */
+export function websiteDomain(value: string) {
+  const url = parseWebsiteUrl(value);
+  return url ? url.hostname.replace(/^www\./, '') : null;
+}
+
+/** 写真の枚数と、写っている人の同意（2026-11-30 ユーザーの決定）。 */
+export function checkPhotos(count: number, consent: boolean): string | undefined {
+  if (count > EVENT_LIMITS.photosMax) return `写真は${EVENT_LIMITS.photosMax}枚までです。`;
+  if (count > 0 && !consent) return '写っている人の同意を得ていることを確認してください。';
+  return undefined;
 }

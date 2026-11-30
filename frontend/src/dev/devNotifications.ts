@@ -15,6 +15,11 @@ export interface DevNotificationRecord {
   /** 重複防止の鍵（docs/06の5-13）。受け取る人ごとに一意 */
   dedupeKey: string;
   readAt: Date | null;
+  /**
+   * 本人が削除した日時（2026-11-30 ユーザーの決定）。行は残し、本人に返さない。
+   * 行を消すと重複防止の鍵（dedupeKey）も消え、同じ通知が再び作られ得るため
+   */
+  deletedAt: Date | null;
   createdAt: Date;
 }
 
@@ -43,7 +48,10 @@ const TO_HOST: readonly ParticipantNotificationType[] = [
   'participation_cancelled',
 ];
 
-function add(store: NotificationStore, record: Omit<DevNotificationRecord, 'id' | 'readAt'>): void {
+function add(
+  store: NotificationStore,
+  record: Omit<DevNotificationRecord, 'id' | 'readAt' | 'deletedAt'>,
+): void {
   // 退会した人（見つからない人）には作らない（docs/06の5-13）
   if (!store.users.some((user) => user.id === record.userId)) return;
   // 同じ受け取る人・同じ鍵があれば、何もしない（docs/06の4-11の一意制約）
@@ -58,6 +66,7 @@ function add(store: NotificationStore, record: Omit<DevNotificationRecord, 'id' 
     ...record,
     id: `dev-notification-${store.notifications.length + 1}`,
     readAt: null,
+    deletedAt: null,
   });
 }
 

@@ -20,6 +20,7 @@ import { restrictedReason } from '../auth/RestrictedNotice';
 import { isMemberViewer, useViewer } from '../auth/sessionContext';
 import { CancelEventAction } from './CancelEventAction';
 import { EventStateBadge } from './EventStateBadge';
+import { websiteDomain } from './eventRules';
 import { areaLabel, formatDateTimeRange, formatFee, kindLabel, levelsLabel } from './format';
 import type { EventDetail as EventDetailData, EventState, PublicEvent } from './types';
 import { useEvent } from './useEvent';
@@ -124,12 +125,14 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
           </aside>
 
           <div className="flex max-w-160 flex-col gap-6 lg:col-start-1 lg:row-start-1">
+            {event.photos.length > 0 && <EventPhotos photos={event.photos} />}
             {event.description !== null && (
               <TextSection title="説明">{event.description}</TextSection>
             )}
             {event.belongings !== null && (
               <TextSection title="持ち物">{event.belongings}</TextSection>
             )}
+            {event.websiteUrl !== null && <WebsiteLink url={event.websiteUrl} />}
             <section className="rounded-2xl border border-line bg-surface p-4">
               <h2 className="font-medium text-muted">主催者</h2>
               <p className="mb-3 font-bold">{event.hostNickname}</p>
@@ -156,6 +159,68 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * 募集の写真（2026-11-30 ユーザーの決定）。3枚まで。
+ * 写真の説明文は載せる人が入力しないため、何枚目かだけを読み上げる。
+ */
+function EventPhotos({ photos }: { photos: EventDetailData['photos'] }) {
+  return (
+    <section aria-label="写真">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {photos.map((photo, index) => (
+          <li key={photo.id} className={index === 0 ? 'col-span-2 sm:col-span-1' : ''}>
+            <img
+              src={photo.url}
+              alt={`募集の写真（${String(index + 1)}枚目）`}
+              width={photo.width}
+              height={photo.height}
+              loading="lazy"
+              className="aspect-[4/3] w-full rounded-xl border border-line object-cover"
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * サークルのホームページ（2026-11-30 ユーザーの決定）。ドメイン名を示し、外部のページとして開く。
+ * 外部のページから、この画面を操作されないよう、また評価を渡さないよう rel を付ける。
+ */
+function WebsiteLink({ url }: { url: string }) {
+  const domain = websiteDomain(url);
+  // DB の CHECK で https だけに限るが、形の正しくない値は示さない
+  if (!domain) return null;
+  return (
+    <section>
+      <h2 className="mb-1 text-lg font-bold">サークルのホームページ</h2>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="inline-flex min-h-11 items-center gap-1 font-bold break-all text-main-strong underline"
+      >
+        {domain}
+        <span className="sr-only">（外部のページを新しいタブで開きます）</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className="size-4 shrink-0"
+        >
+          <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
+        </svg>
+      </a>
+      <p className="text-muted">
+        外部のページです。主催者が載せたもので、内容は運営者が確かめていません。
+      </p>
+    </section>
   );
 }
 

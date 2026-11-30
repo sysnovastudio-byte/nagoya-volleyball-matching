@@ -48,6 +48,7 @@ import {
   wardLabel,
 } from './format';
 import { withDescriptionTemplate } from './descriptionTemplate';
+import { PhotoField, PhotoThumbnails } from './PhotoField';
 import { useEventRepository } from './repositoryContext';
 import type {
   CreateEventInput,
@@ -73,6 +74,8 @@ const FIELD_ORDER: EventFormField[] = [
   'fee',
   'description',
   'belongings',
+  'websiteUrl',
+  'photos',
   'address',
   'venueName',
   'note',
@@ -627,6 +630,40 @@ function CreateEventForm() {
                 />
               )}
             </FormField>
+
+            <FormField
+              id="event-websiteUrl"
+              label="サークルのホームページ"
+              hint="「https://」で始まるURLだけを載せられます。"
+              error={errors.websiteUrl}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  placeholder="https://"
+                  value={values.websiteUrl}
+                  onChange={(event) => {
+                    update('websiteUrl', event.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <PhotoField
+              photos={values.photos}
+              consent={values.photoConsent}
+              error={errors.photos}
+              onPhotosChange={(photos) => {
+                updateMany(photos.length === 0 ? { photos, photoConsent: false } : { photos });
+              }}
+              onConsentChange={(consent) => {
+                update('photoConsent', consent);
+              }}
+            />
           </FieldSection>
 
           <FieldSection
@@ -763,6 +800,14 @@ function PublishConfirm({ input, headingRef, submitting, actions }: PublishConfi
             <ConfirmItem term="参加費">{formatFee(input.fee)}</ConfirmItem>
             {input.description && <ConfirmItem term="説明">{input.description}</ConfirmItem>}
             {input.belongings && <ConfirmItem term="持ち物">{input.belongings}</ConfirmItem>}
+            {input.websiteUrl && (
+              <ConfirmItem term="サークルのホームページ">{input.websiteUrl}</ConfirmItem>
+            )}
+            {input.photos.length > 0 && (
+              <ConfirmItem term="写真">
+                <PhotoThumbnails photos={input.photos} />
+              </ConfirmItem>
+            )}
           </dl>
         </FieldSection>
 

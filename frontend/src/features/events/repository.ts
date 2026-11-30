@@ -24,7 +24,7 @@ function createRepository(): EventRepository {
       async () => (await import('../../dev/devRepositories')).devEventRepository,
     );
     return {
-      listEvents: async (cursor, filter) => (await repository()).listEvents(cursor, filter),
+      listEvents: async (query) => (await repository()).listEvents(query),
       getEvent: async (id) => (await repository()).getEvent(id),
       getLocation: async (eventId) => (await repository()).getLocation(eventId),
       createEvent: async (input) => (await repository()).createEvent(input),

@@ -43,7 +43,7 @@ export function createDevEventRepository({
   db,
   session,
   now = () => new Date(),
-  pageSize = 20,
+  pageSize = EVENT_LIMITS.pageSize,
 }: DevEventRepositoryOptions): EventRepository {
   const hostNickname = (record: DevEventRecord) =>
     findDevUser(db, record.hostId)?.profile?.nickname ?? '';
@@ -81,7 +81,7 @@ export function createDevEventRepository({
     myApplications(eventId, userId).at(-1);
 
   return {
-    listEvents: (cursor, filter = EMPTY_FILTER) => {
+    listEvents: ({ filter = EMPTY_FILTER, page = 1 } = {}) => {
       const current = now();
       const upcoming = db.events
         .flatMap((record) => {
@@ -92,10 +92,10 @@ export function createDevEventRepository({
             : [];
         })
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
-      const start = cursor ? upcoming.findIndex((event) => event.id === cursor) + 1 : 0;
+      // 本番の list_events の件数と位置（offset）に合わせる。範囲の外は空
+      const start = (Math.max(1, Math.floor(page)) - 1) * pageSize;
       const items = upcoming.slice(start, start + pageSize);
-      const hasMore = start + pageSize < upcoming.length;
-      return Promise.resolve({ items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null });
+      return Promise.resolve({ items, total: upcoming.length });
     },
 
     getEvent: (id) => {
@@ -115,6 +115,8 @@ export function createDevEventRepository({
       }
       const detail: EventDetail = {
         ...toPublicEvent(record, state),
+        websiteUrl: record.websiteUrl ?? null,
+        photos: (record.photos ?? []).map((photo) => ({ ...photo })),
         isHost,
         myApplication: application
           ? {
@@ -191,6 +193,14 @@ export function createDevEventRepository({
         status: 'open',
         hidden: false,
         clientRequestId: input.clientRequestId,
+        websiteUrl: input.websiteUrl,
+        // 【開発専用】写真は画面の中だけで持つ。ブラウザ・サーバーには保存しない
+        photos: input.photos.map((photo, index) => ({
+          id: `${id}-photo-${String(index + 1)}`,
+          url: photo.previewUrl,
+          width: photo.width,
+          height: photo.height,
+        })),
       });
       db.locations.set(id, { ...input.location });
       db.eventCreations.push({ userId: user.id, at: current });
