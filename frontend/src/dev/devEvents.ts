@@ -2,6 +2,14 @@ import type { ApplicationStatus, RevokeReason } from '../features/applications/t
 import type { EventLocation, EventPhoto, PublicEvent } from '../features/events/types';
 import { DEV_MEMBER_IDS } from './devUsers';
 import { markDevModule } from './marker';
+import courtDayThumb from './photos/court-day-thumb.jpg';
+import courtDay from './photos/court-day.jpg';
+import courtEveningThumb from './photos/court-evening-thumb.jpg';
+import courtEvening from './photos/court-evening.jpg';
+import courtGymThumb from './photos/court-gym-thumb.jpg';
+import courtGym from './photos/court-gym.jpg';
+import courtNightThumb from './photos/court-night-thumb.jpg';
+import courtNight from './photos/court-night.jpg';
 
 markDevModule('DEV-ONLY-DUMMY-DATA:devEvents');
 
@@ -23,6 +31,27 @@ export interface DevEventRecord extends Omit<
   websiteUrl?: string | null;
   /** 写真。画面で作成したときだけ、画面の中のURLで持つ（ブラウザに保存しない） */
   photos?: EventPhoto[];
+}
+
+/**
+ * 【開発専用】架空の写真（コートとボールのイラスト。人物・実在の場所を含めない）。
+ * src/dev/ に置くため、本番用のビルドには含まれない。本体は1200×800、小さい版は320×213。
+ */
+const DEV_PHOTO_SOURCES = {
+  day: [courtDay, courtDayThumb],
+  evening: [courtEvening, courtEveningThumb],
+  night: [courtNight, courtNightThumb],
+  gym: [courtGym, courtGymThumb],
+} as const;
+
+function devPhotos(eventId: string, ...names: (keyof typeof DEV_PHOTO_SOURCES)[]): EventPhoto[] {
+  return names.map((name, index) => ({
+    id: `${eventId}-photo-${String(index + 1)}`,
+    url: DEV_PHOTO_SOURCES[name][0],
+    width: 1200,
+    height: 800,
+    thumbnailUrl: DEV_PHOTO_SOURCES[name][1],
+  }));
 }
 
 /** ページ分け（1ページ10件）を確かめるための、架空の募集の数。 */
@@ -50,6 +79,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
   return [
     {
       id: 'dev-beginner-afternoon',
+      photos: devPhotos('dev-beginner-afternoon', 'gym', 'day', 'evening'),
       title: 'はじめて歓迎！土曜の午後バレー',
       startsAt: jst(now, 10, 13),
       endsAt: jst(now, 10, 16),
@@ -87,6 +117,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
     },
     {
       id: 'dev-weekday-night',
+      photos: devPhotos('dev-weekday-night', 'night', 'gym'),
       title: '平日夜にしっかり動く会',
       startsAt: jst(now, 14, 18, 30),
       endsAt: jst(now, 14, 21),
@@ -122,6 +153,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
     },
     {
       id: 'dev-family-morning',
+      photos: devPhotos('dev-family-morning', 'day'),
       title: '家族や友人と楽しむ午前バレー',
       startsAt: jst(now, 18, 10),
       endsAt: jst(now, 18, 12),
@@ -209,6 +241,7 @@ export function createDevEvents(now: Date): DevEventRecord[] {
     // ここから下は、利用者Bが主催する、応募者の管理を確かめるためのもの
     {
       id: 'dev-b-full',
+      photos: devPhotos('dev-b-full', 'evening'),
       title: '木曜夜のミニゲーム会',
       startsAt: jst(now, 8, 19),
       endsAt: jst(now, 8, 21),
