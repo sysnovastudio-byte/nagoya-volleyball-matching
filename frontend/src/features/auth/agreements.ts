@@ -1,9 +1,10 @@
 import type { AgreementDocument } from './types';
 
 /**
- * 規約等の版（docs/06の4-17の version）。サイクル1は仮の文章で、公開前に正式な内容と版に置き換える。
+ * 規約等の版（docs/06の4-17の version）。版は施行日の YYYY-MM-DD とする（2026-11-30 ユーザーの決定）。
+ * 仮の文章の間は、開発用の日付を使う。本番の前に、正式な文章と施行日に置き換える。
  */
-export const AGREEMENT_VERSION = '仮-0';
+export const AGREEMENT_VERSION = '2000-01-01';
 
 /** 同意の欄。1つの欄で、1つ以上の文書に同意する。 */
 export type ConsentKey = 'termsAndPrivacy' | 'messageReview';

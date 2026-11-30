@@ -31,7 +31,7 @@ function fieldId(field: SignUpField) {
 
 /**
  * SCR-002 新規登録（AUTH-01・CND-09）。送信すると SCR-003 へ移る。
- * Bot対策（SAFE-10）は、置き場所と「未接続」の表示だけ。規約等は仮の文章で、版は「仮-0」。
+ * Bot対策（SAFE-10）は、置き場所と「未接続」の表示だけ。規約等は仮の文章で、版は開発用の日付（agreements.ts）。
  */
 export function SignUpPage() {
   const session = useSession();
