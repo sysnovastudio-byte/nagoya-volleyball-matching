@@ -420,7 +420,7 @@ function CreateEventForm() {
           onSubmit={onSubmit}
           className="mt-6 flex flex-col gap-6"
         >
-          <FieldSection id="public-fields" title="全員に公開する項目" tone="public">
+          <FieldSection id="public-fields" title="募集の内容" tone="public">
             <FormField
               id="event-title"
               label="タイトル"
@@ -787,7 +787,7 @@ function PublishConfirm({ input, headingRef, submitting, actions }: PublishConfi
       </p>
 
       <div className="flex flex-col gap-6">
-        <FieldSection id="confirm-public" title="全員に公開する項目" tone="public">
+        <FieldSection id="confirm-public" title="募集の内容" tone="public">
           <dl className="flex flex-col gap-3">
             <ConfirmItem term="タイトル">{input.title}</ConfirmItem>
             <ConfirmItem term="開催日時">
