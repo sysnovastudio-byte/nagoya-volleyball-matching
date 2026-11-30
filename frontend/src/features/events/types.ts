@@ -287,4 +287,9 @@ export interface EventRepository {
    * 行は消さず、主催者の一覧から隠す。応募した人の記録・募集詳細は変わらない。本番は docs/13の PR 3
    */
   hideMyEvent(eventId: string): Promise<HideMyEventResult>;
+  /**
+   * 募集したことがあるか。募集一覧から削除した募集・非表示の募集も数える（2026-11-30 ユーザーの決定）。
+   * ホームの「募集を作る」を大きなボタンにするかの表示だけに使う。未ログインは false
+   */
+  hasHostedEvents(): Promise<boolean>;
 }

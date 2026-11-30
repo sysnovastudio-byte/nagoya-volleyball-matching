@@ -63,9 +63,10 @@ export function EventListPage() {
   // 表示の切り替えだけ。作成の可否は取得の窓口（本番はDB）が判定する
   const canCreate = isMemberViewer(viewer);
   const repository = useEventRepository();
-  // 募集したことがある人には大きなボタン、ない人には小さなリンクで出す（2026-11-30 ユーザーの決定）
+  // 募集したことがある人には大きなボタン、ない人には小さなリンクで出す（2026-11-30 ユーザーの決定）。
+  // 募集一覧から削除した募集も「募集したことがある」に数える（2026-11-30 ユーザーの決定）
   const hosted = useResource(`has-hosted:${String(canCreate)}`, async () =>
-    canCreate ? (await repository.getMyEvents()).length > 0 : false,
+    canCreate ? repository.hasHostedEvents() : false,
   );
   const hasHosted = hosted.result.status === 'ready' && hosted.result.value;
   const showCreateButton = canCreate && hasHosted;
