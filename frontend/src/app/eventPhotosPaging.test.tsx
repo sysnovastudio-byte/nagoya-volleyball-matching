@@ -182,7 +182,7 @@ describe('募集の写真', () => {
     await user.click(screen.getByRole('button', { name: '公開する' }));
 
     expect(await findToast()).toHaveTextContent('募集を公開しました。');
-    const photos = await screen.findByRole('region', { name: '写真' });
+    const photos = await screen.findByRole('region', { name: 'チームの雰囲気' });
     expect(within(photos).getAllByRole('img')).toHaveLength(3);
 
     expect(screen.getByRole('link', { name: /circle\.example\.org/ })).toHaveAttribute(
@@ -195,6 +195,26 @@ describe('募集の写真', () => {
     const card = (await screen.findByRole('link', { name: '写真つきの練習会' })).closest('article');
     if (!card) throw new Error('カードがありません。');
     expect(card.querySelector('img')).toHaveAttribute('src', 'blob:test/thumb-a.jpg');
+  });
+
+  it('2枚の後にさらに2枚を選ぶと、3枚目までだけを受け付ける', async () => {
+    const user = userEvent.setup();
+    renderApp('/events/new', { userId: 'dev-user-a' });
+    await screen.findByRole('heading', { level: 1, name: '募集を作る' });
+
+    await user.upload(screen.getByLabelText(/写真を選ぶ/), [photo('a.jpg'), photo('b.jpg')]);
+    expect(await screen.findAllByRole('img', { name: /^写真\d$/ })).toHaveLength(2);
+    expect(screen.queryByText('写真は3枚までです。')).not.toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText(/写真を選ぶ/), [photo('c.jpg'), photo('d.jpg')]);
+    expect(await screen.findByText('写真は3枚までです。')).toBeInTheDocument();
+    const images = screen.getAllByRole('img', { name: /^写真\d$/ });
+    expect(images.map((image) => image.getAttribute('src'))).toEqual([
+      'blob:test/a.jpg',
+      'blob:test/b.jpg',
+      'blob:test/c.jpg',
+    ]);
+    expect(screen.queryByLabelText(/写真を選ぶ/)).not.toBeInTheDocument();
   });
 
   it('取り除くと、同意の確認も外れる', async () => {
@@ -221,6 +241,62 @@ describe('募集の写真', () => {
       'JPEG・PNG・WebP の写真を選んでください。',
     );
     expect(screen.queryByRole('img', { name: '写真1' })).not.toBeInTheDocument();
+  });
+});
+
+describe('最初からある募集の写真（ダミー）', () => {
+  it('一覧のカードに1枚目の小さい版を、詳細に写真をすべて示す', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    const card = (
+      await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' })
+    ).closest('article');
+    if (!card) throw new Error('カードがない');
+    expect(card.querySelector('img')?.getAttribute('src')).toContain('court-gym-thumb');
+
+    await user.click(screen.getByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' }));
+    const photos = await screen.findByRole('region', { name: 'チームの雰囲気' });
+    expect(within(photos).getAllByRole('img')).toHaveLength(3);
+  });
+
+  it('詳細では「チームの雰囲気」の見出しで、1枚ずつ前へ・次へで送る', async () => {
+    const user = userEvent.setup();
+    renderApp('/events/dev-beginner-afternoon');
+    const section = await screen.findByRole('region', { name: 'チームの雰囲気' });
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('チームの雰囲気');
+    const prev = within(section).getByRole('button', { name: /前へ/ });
+    const next = within(section).getByRole('button', { name: /次へ/ });
+    const current = () =>
+      within(section)
+        .getByRole('list', { name: '写真' })
+        .querySelector('[aria-current="true"] img');
+
+    expect(section).toHaveTextContent('1／3枚');
+    expect(prev).toBeDisabled();
+    expect(current()).toHaveAccessibleName('募集の写真（1枚目）');
+
+    await user.click(next);
+    await user.click(next);
+    expect(section).toHaveTextContent('3／3枚');
+    expect(next).toBeDisabled();
+    expect(current()).toHaveAccessibleName('募集の写真（3枚目）');
+
+    await user.click(prev);
+    expect(section).toHaveTextContent('2／3枚');
+    expect(prev).toBeEnabled();
+  });
+
+  it('写真が1枚の募集では、前へ・次へを出さない', async () => {
+    renderApp('/events/dev-family-morning');
+    const section = await screen.findByRole('region', { name: 'チームの雰囲気' });
+    expect(within(section).getAllByRole('img')).toHaveLength(1);
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('写真がない募集では、「チームの雰囲気」を出さない', async () => {
+    renderApp('/events/dev-easy-morning');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'チームの雰囲気' })).not.toBeInTheDocument();
   });
 });
 

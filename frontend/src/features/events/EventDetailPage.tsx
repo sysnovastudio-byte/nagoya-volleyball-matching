@@ -20,6 +20,7 @@ import { restrictedReason } from '../auth/RestrictedNotice';
 import { isMemberViewer, useViewer } from '../auth/sessionContext';
 import { CancelEventAction } from './CancelEventAction';
 import { EventStateBadge } from './EventStateBadge';
+import { PhotoSlider } from './PhotoSlider';
 import { websiteDomain } from './eventRules';
 import { areaLabel, formatDateTimeRange, formatFee, kindLabel, levelsLabel } from './format';
 import type { EventDetail as EventDetailData, EventState, PublicEvent } from './types';
@@ -125,7 +126,7 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
           </aside>
 
           <div className="flex max-w-160 flex-col gap-6 lg:col-start-1 lg:row-start-1">
-            {event.photos.length > 0 && <EventPhotos photos={event.photos} />}
+            {event.photos.length > 0 && <PhotoSlider photos={event.photos} />}
             {event.description !== null && (
               <TextSection title="説明">{event.description}</TextSection>
             )}
@@ -159,31 +160,6 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
         </div>
       </div>
     </article>
-  );
-}
-
-/**
- * 募集の写真（2026-11-30 ユーザーの決定）。3枚まで。
- * 写真の説明文は載せる人が入力しないため、何枚目かだけを読み上げる。
- */
-function EventPhotos({ photos }: { photos: EventDetailData['photos'] }) {
-  return (
-    <section aria-label="写真">
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {photos.map((photo, index) => (
-          <li key={photo.id} className={index === 0 ? 'col-span-2 sm:col-span-1' : ''}>
-            <img
-              src={photo.url}
-              alt={`募集の写真（${String(index + 1)}枚目）`}
-              width={photo.width}
-              height={photo.height}
-              loading="lazy"
-              className="aspect-[4/3] w-full rounded-xl border border-line object-cover"
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

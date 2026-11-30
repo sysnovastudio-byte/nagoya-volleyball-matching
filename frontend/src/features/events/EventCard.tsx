@@ -32,18 +32,32 @@ export function EventCard({ event }: EventCardProps) {
 
   return (
     <article className="relative flex h-full gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-xs hover:border-main">
-      <p
-        className={`flex w-16 shrink-0 flex-col items-center self-start rounded-xl py-2.5 leading-tight font-bold ${look.date}`}
-      >
-        <span className="text-xl">
-          {start.month}/{start.day}
-        </span>
-        <span>
-          <span className="sr-only">（</span>
-          {start.weekday}
-          <span className="sr-only">曜日）</span>
-        </span>
-      </p>
+      {/* 左の列：日付と、その下に1枚目の写真の小さい版 */}
+      <div className="flex w-16 shrink-0 flex-col gap-2 self-start">
+        <p
+          className={`flex flex-col items-center rounded-xl py-2.5 leading-tight font-bold ${look.date}`}
+        >
+          <span className="text-xl">
+            {start.month}/{start.day}
+          </span>
+          <span>
+            <span className="sr-only">（</span>
+            {start.weekday}
+            <span className="sr-only">曜日）</span>
+          </span>
+        </p>
+        {/* 1枚目の写真の小さい版（2026-11-30 ユーザーの決定）。日付の下に置く。内容は文字で示すため、読み上げでは飛ばす */}
+        {event.thumbnailUrl && (
+          <img
+            src={event.thumbnailUrl}
+            alt=""
+            width={64}
+            height={64}
+            loading="lazy"
+            className="size-16 rounded-xl border border-line object-cover"
+          />
+        )}
+      </div>
       <div className="flex min-w-0 grow flex-col items-start gap-1">
         <EventStateBadge state={event.state} />
         <h3 className="text-lg leading-normal font-bold">
@@ -73,17 +87,6 @@ export function EventCard({ event }: EventCardProps) {
         </p>
         <p className="text-muted">主催：{event.hostNickname}</p>
       </div>
-      {/* 1枚目の写真の小さい版（2026-11-30 ユーザーの決定）。内容は文字で示すため、読み上げでは飛ばす */}
-      {event.thumbnailUrl && (
-        <img
-          src={event.thumbnailUrl}
-          alt=""
-          width={64}
-          height={64}
-          loading="lazy"
-          className="size-16 shrink-0 self-start rounded-xl border border-line object-cover"
-        />
-      )}
     </article>
   );
 }
