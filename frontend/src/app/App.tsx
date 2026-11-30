@@ -21,6 +21,7 @@ import { SettingsPage } from '../features/settings/SettingsPage';
 import { ConversationsPage } from '../features/conversations/ConversationsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { AppLayout } from './AppLayout';
+import { LazyLoadError } from './LazyLoadError';
 import { NotFoundPage } from './NotFoundPage';
 
 /** すべての画面の外側。ログイン状態を、どの画面からも読めるようにする。 */
@@ -55,19 +56,23 @@ export const appRoutes = createRoutesFromElements(
     <Route path="auth/confirm" element={<ConfirmEmailPage />} />
     <Route path="auth/resend" element={<ResendVerificationPage />} />
     {/* パスワード再設定（SCR-004）。ログイン中はパスワードの変更として使う（Q-50） */}
-    <Route
-      path="password-reset"
-      lazy={async () => ({ Component: (await lazyPasswordReset()).PasswordResetRequestPage })}
-    />
-    <Route
-      path="password-reset/confirm"
-      lazy={async () => ({ Component: (await lazyPasswordReset()).PasswordResetConfirmPage })}
-    />
-    <Route path="terms" lazy={async () => ({ Component: (await lazyLegal()).TermsPage })} />
-    <Route
-      path="privacy"
-      lazy={async () => ({ Component: (await lazyLegal()).PrivacyPolicyPage })}
-    />
+    {/* 開くときに読み込む画面。読み込めなければ LazyLoadError を示す（2026-11-30 ユーザーの決定）。
+        エラーの表示は、読み込む経路そのものではなく外側に置かないと示されない */}
+    <Route errorElement={<LazyLoadError />}>
+      <Route
+        path="password-reset"
+        lazy={async () => ({ Component: (await lazyPasswordReset()).PasswordResetRequestPage })}
+      />
+      <Route
+        path="password-reset/confirm"
+        lazy={async () => ({ Component: (await lazyPasswordReset()).PasswordResetConfirmPage })}
+      />
+      <Route path="terms" lazy={async () => ({ Component: (await lazyLegal()).TermsPage })} />
+      <Route
+        path="privacy"
+        lazy={async () => ({ Component: (await lazyLegal()).PrivacyPolicyPage })}
+      />
+    </Route>
 
     {/* 要ログインの画面。仮の画面は、作るときに置き換える */}
     <Route element={<RequireLogin />}>
@@ -88,35 +93,37 @@ export const appRoutes = createRoutesFromElements(
     </Route>
     {/* 要ログイン。ログアウト・退会の後の表示が違うため、画面の中で確認する */}
     <Route path="settings" element={<SettingsPage />} />
-    <Route
-      path="settings/withdraw"
-      lazy={async () => ({
-        Component: (await import('../features/account/WithdrawalPage')).WithdrawalPage,
-      })}
-    />
-    {/* 管理の画面（SCR-021・022）。入口は設定だけ（docs/11の4-1）。権限は窓口が確かめる */}
-    <Route
-      path="admin"
-      lazy={async () => ({
-        Component: (await import('../features/admin/AdminParts')).RequireAdmin,
-      })}
-    >
+    <Route errorElement={<LazyLoadError />}>
       <Route
-        path="reports"
-        lazy={async () => ({ Component: (await lazyReportAdmin()).ReportListPage })}
+        path="settings/withdraw"
+        lazy={async () => ({
+          Component: (await import('../features/account/WithdrawalPage')).WithdrawalPage,
+        })}
       />
+      {/* 管理の画面（SCR-021・022）。入口は設定だけ（docs/11の4-1）。権限は窓口が確かめる */}
       <Route
-        path="reports/:reportId"
-        lazy={async () => ({ Component: (await lazyReportAdmin()).ReportDetailPage })}
-      />
-      <Route
-        path="users"
-        lazy={async () => ({ Component: (await lazyUserAdmin()).UserSearchPage })}
-      />
-      <Route
-        path="users/:userId"
-        lazy={async () => ({ Component: (await lazyUserAdmin()).UserDetailPage })}
-      />
+        path="admin"
+        lazy={async () => ({
+          Component: (await import('../features/admin/AdminParts')).RequireAdmin,
+        })}
+      >
+        <Route
+          path="reports"
+          lazy={async () => ({ Component: (await lazyReportAdmin()).ReportListPage })}
+        />
+        <Route
+          path="reports/:reportId"
+          lazy={async () => ({ Component: (await lazyReportAdmin()).ReportDetailPage })}
+        />
+        <Route
+          path="users"
+          lazy={async () => ({ Component: (await lazyUserAdmin()).UserSearchPage })}
+        />
+        <Route
+          path="users/:userId"
+          lazy={async () => ({ Component: (await lazyUserAdmin()).UserDetailPage })}
+        />
+      </Route>
     </Route>
 
     <Route path="*" element={<NotFoundPage />} />
