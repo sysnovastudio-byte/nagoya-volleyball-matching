@@ -1,0 +1,11 @@
+{
+  "name": "nagoya-volleyball-matching-tools",
+  "private": true,
+  "description": "リポジトリ直下の開発用の道具（Supabase CLI）。画面は frontend/ にある",
+  "scripts": {
+    "supabase": "supabase"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  }
+}
