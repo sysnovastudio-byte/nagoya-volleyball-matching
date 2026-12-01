@@ -98,7 +98,7 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
 
   return (
     <article className="flex grow flex-col">
-      <div className="mx-auto w-full max-w-288 grow px-4 pt-2 pb-8">
+      <div className="mx-auto w-full max-w-280 grow px-4 pt-2 pb-8">
         {apply.error && (
           <p
             role="alert"
@@ -143,7 +143,7 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
             </div>
           </aside>
 
-          <div className="flex max-w-160 flex-col gap-6 lg:col-start-1 lg:row-start-1">
+          <div className="flex flex-col gap-6 lg:col-start-1 lg:row-start-1">
             {showLocation ? (
               <LocationSection eventId={event.id} isHost={event.isHost} />
             ) : (

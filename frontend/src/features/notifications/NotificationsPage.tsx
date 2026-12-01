@@ -22,7 +22,7 @@ export function NotificationsPage() {
   const { result, retry } = useResource('my-notifications', () => repository.listMine());
 
   return (
-    <div className="mx-auto w-full max-w-200 px-4 py-6">
+    <div className="mx-auto w-full max-w-160 px-4 py-6">
       <h1 className="mb-4 text-2xl font-bold">通知</h1>
       {result.status === 'loading' && (
         <p role="status" className="py-6 text-center text-muted">
