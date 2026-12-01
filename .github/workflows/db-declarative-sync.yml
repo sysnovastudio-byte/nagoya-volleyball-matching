@@ -1,0 +1,135 @@
+# 宣言的スキーマ（supabase/schemas/）から移行（supabase/migrations/）を作る（docs/13 の2-3）
+#
+# - 手動実行（workflow_dispatch）：選んだブランチで `supabase db schema declarative sync` を動かし、
+#   差分があれば移行を別のブランチに置いて、選んだブランチへの PR を作る。差分がなければ何もしない
+# - PR（supabase/ を変えたとき）：同じ sync を動かし、スキーマと移行が食い違っていれば失敗にする
+#
+# 秘密の値は使わない。sync は Actions の中の Docker で比べるためのDBを作るだけで、
+# 開発用・本番用のプロジェクトにはつながない。移行を開発用プロジェクトに当てるのは、手元で行う（2-3 の4）
+name: DB 移行を作る
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "移行の名前（英小文字・数字・_ だけ。例：add_events_policies）"
+        required: true
+        type: string
+      allow_destructive:
+        description: "表・列の削除（DROP）を含む移行を許す（試しの表を消すときなど）"
+        required: false
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/db-declarative-sync.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-declarative-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # PR：スキーマと移行が一致するか確かめる（移行は作らない）
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: sync（移行は書き出すが、どこにも当てない）
+        run: npx supabase db schema declarative sync --no-apply --name drift_check
+      - name: 差分がないことを確かめる
+        run: |
+          new_files=$(git status --porcelain --untracked-files=all -- supabase/migrations)
+          if [ -n "$new_files" ]; then
+            {
+              echo "## スキーマと移行が食い違っています"
+              echo "手動実行の「DB 移行を作る」で移行を作ってください（docs/13 の2-3）。"
+              echo '```'
+              echo "$new_files"
+              for f in $(git ls-files --others --exclude-standard -- supabase/migrations); do cat "$f"; done
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "## 差分なし（スキーマと移行が一致）" >> "$GITHUB_STEP_SUMMARY"
+
+  # 手動実行：移行を作り、PR にする
+  generate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      MIGRATION_NAME: ${{ inputs.name }}
+      ALLOW_DESTRUCTIVE: ${{ inputs.allow_destructive }}
+      BASE_BRANCH: ${{ github.ref_name }}
+    steps:
+      - name: 入力を確かめる
+        run: |
+          if ! printf '%s' "$MIGRATION_NAME" | grep -Eq '^[a-z0-9_]{1,60}$'; then
+            echo "::error::移行の名前は英小文字・数字・_ だけ（60文字まで）にしてください"
+            exit 1
+          fi
+          if [ "$BASE_BRANCH" = "main" ]; then
+            echo "::error::main ではなく、スキーマを直したブランチを選んで実行してください"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: sync（移行を書き出す。どこにも当てない）
+        run: |
+          if [ "$ALLOW_DESTRUCTIVE" = "true" ]; then
+            npx supabase db schema declarative sync --no-apply --name "$MIGRATION_NAME"
+          else
+            npx supabase db schema declarative sync --no-apply --fail-on-destructive --name "$MIGRATION_NAME"
+          fi
+      - name: 移行の PR を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          new_files=$(git ls-files --others --exclude-standard -- supabase/migrations)
+          if [ -z "$new_files" ]; then
+            echo "## 差分なし（移行は作っていません）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          head="db-sync/${BASE_BRANCH}-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$head"
+          git add -- supabase/migrations
+          git commit -m "chore(db): 宣言的スキーマから移行を作る（${MIGRATION_NAME}）"
+          git push origin "$head"
+          body="手動実行の「DB 移行を作る」（run ${GITHUB_RUN_ID}）で作った移行。中身を読み、意図しない drop がないか確かめてから、\`${BASE_BRANCH}\` に取り込む（docs/13 の2-3）。"
+          {
+            echo "## 作った移行"
+            echo '```sql'
+            cat $new_files
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! gh pr create --base "$BASE_BRANCH" --head "$head" \
+              --title "chore(db): 移行 ${MIGRATION_NAME}（${BASE_BRANCH} へ）" --body "$body"; then
+            echo "::warning::PR を作れませんでした（設定で Actions に PR の作成を許していない場合）。下のリンクから作ってください"
+            echo "PR を作るリンク：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${BASE_BRANCH}...${head}?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi
