@@ -6,7 +6,10 @@
 -- その設定に頼らず、14の表と private スキーマから、PUBLIC・anon・authenticated・service_role の
 -- 権限を明示的に取り消す。
 -- 与える権限（GRANT）は、その表を使う各PR（docs/13 の2-2）で、RLS のポリシー・試験と一緒に加える。
--- private スキーマには、どのPRでも与えない。
+-- private スキーマには、USAGE と、06の6-1 の表の処理本体・判定関数の EXECUTE だけを与え、
+-- 表の権限は与えない。private は Data API に出さない（docs/13 の2-4 の B）【2026-12-01 ユーザーの決定】。
+-- 関数の EXECUTE は、関数を定める 03 以降のファイルに、関数のすぐ後に書く
+-- （このファイルは関数より先に読まれるため）。
 -- =====================================================================
 
 -- private スキーマ（Data API に出さない。06の6-1）
@@ -53,3 +56,18 @@ begin
   end if;
 end
 $$;
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 2：feat/AUTH-01-users-profiles）
+-- ---------------------------------------------------------------------
+
+-- private の USAGE（06の6-1。docs/13 の2-4 の B）。表の権限は与えないため、
+-- USAGE があっても private の表は読めない。関数は EXECUTE を与えたものだけ呼べる
+grant usage on schema private to anon, authenticated, service_role;
+
+-- users：自分の行だけ（RLS。06の6-4）
+grant select on table public.users to authenticated;
+
+-- profiles：自分の行だけ（RLS。06の6-4）。他人の分は get_profiles で返す
+grant select on table public.profiles to authenticated;
