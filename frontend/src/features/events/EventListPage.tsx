@@ -77,7 +77,7 @@ export function EventListPage() {
       <HeroBand />
       <section
         aria-labelledby="event-list-heading"
-        className="mx-auto w-full max-w-288 grow px-4 pt-5 pb-10"
+        className="mx-auto w-full max-w-280 grow px-4 pt-5 pb-10"
       >
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 id="event-list-heading" className="text-xl font-bold md:text-2xl">
@@ -131,14 +131,18 @@ export function EventListPage() {
             <aside aria-label="絞り込みの条件" className="sticky top-4">
               {panel}
             </aside>
-            <EventList
-              key={`${filterKey(filter)}:${String(page)}`}
-              filter={filter}
-              page={page}
-              onClear={() => {
-                apply(EMPTY_FILTER);
-              }}
-            />
+            {/* 一覧の中身（ページ分け・カード）は複数の要素のため、1つの列にまとめる。
+                まとめないと、グリッドの左の列（16rem）にカードが入り、PCで崩れる */}
+            <div className="min-w-0">
+              <EventList
+                key={`${filterKey(filter)}:${String(page)}`}
+                filter={filter}
+                page={page}
+                onClear={() => {
+                  apply(EMPTY_FILTER);
+                }}
+              />
+            </div>
           </div>
         ) : (
           <EventList
@@ -262,7 +266,7 @@ function EventList({ filter, page, onClear }: EventListProps) {
         {state.total}件のうち、{(page - 1) * EVENT_LIMITS.pageSize + 1}〜
         {(page - 1) * EVENT_LIMITS.pageSize + state.items.length}件目
       </p>
-      <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+      <ul className="grid gap-3 md:grid-cols-2 md:gap-4">
         {state.items.map((event) => (
           <li key={event.id}>
             <EventCard event={event} />
@@ -278,7 +282,7 @@ function EventListSkeleton() {
   return (
     <div role="status">
       <p className="sr-only">募集を読み込んでいます</p>
-      <div aria-hidden="true" className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+      <div aria-hidden="true" className="grid gap-3 md:grid-cols-2 md:gap-4">
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           <div
             key={index}

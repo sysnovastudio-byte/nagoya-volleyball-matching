@@ -17,7 +17,7 @@ export default function DevBar() {
 
   return (
     <div className="bg-ink px-4 py-1.5 text-white">
-      <div className="mx-auto flex max-w-288 flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <div className="mx-auto flex max-w-280 flex-wrap items-center justify-center gap-x-3 gap-y-1">
         <p>開発用のダミーデータを表示中</p>
         <label className="flex flex-wrap items-center gap-2">
           <span>表示する利用者</span>

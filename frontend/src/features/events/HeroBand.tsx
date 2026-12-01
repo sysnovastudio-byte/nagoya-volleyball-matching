@@ -2,7 +2,7 @@
 export function HeroBand() {
   return (
     <div className="relative overflow-hidden bg-main text-white">
-      <div className="mx-auto max-w-288 px-4 py-5 md:py-8">
+      <div className="mx-auto max-w-280 px-4 py-5 md:py-8">
         <h1 className="text-xl font-bold md:text-2xl">バレーしたい人、集まれ！</h1>
         <p>
           一人でも、初心者でも、

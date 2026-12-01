@@ -38,7 +38,7 @@ export function ConversationsPage() {
   if (!isPc) return view || listPanel;
 
   return (
-    <div className="mx-auto grid w-full max-w-288 grow grid-cols-[20rem_minmax(0,1fr)] items-start gap-6 px-4 py-6">
+    <div className="mx-auto grid w-full max-w-280 grow grid-cols-[20rem_minmax(0,1fr)] items-start gap-6 px-4 py-6">
       <div className="sticky top-4">{listPanel}</div>
       {view || (
         <div className="flex min-h-80 items-center justify-center rounded-2xl border border-line bg-surface p-6 text-muted">

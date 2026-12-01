@@ -26,7 +26,7 @@ export function PublicHeader({ mode }: PublicHeaderProps) {
 
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex min-h-15 max-w-288 items-center gap-2 px-4 py-2">
+      <div className="mx-auto flex min-h-15 max-w-280 items-center gap-2 px-4 py-2">
         <Link to="/" className="flex min-h-11 grow items-center">
           {/* 横長のロゴ（サービス名の文字を含む。背景は透明）。文字は出さず、名前は代替テキストで読み上げる */}
           <img src="/logo.png" alt={SERVICE_NAME} width={112} height={40} className="h-10 w-auto" />

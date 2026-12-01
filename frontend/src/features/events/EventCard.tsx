@@ -79,7 +79,9 @@ export function EventCard({ event }: EventCardProps) {
           <CardItem label="参加費">{formatFee(event.fee)}</CardItem>
           {/* 募集人数だけ少し目立たせる（色の面と太い文字。2026-11-30 ユーザーの決定） */}
           <CardItem label="募集人数">
-            <span className={`rounded-lg px-2 py-0.5 text-lg font-bold ${look.date}`}>
+            <span
+              className={`rounded-lg px-2 py-0.5 text-lg font-bold whitespace-nowrap ${look.date}`}
+            >
               {event.state === 'full'
                 ? `満員（募集${event.capacity}人）`
                 : `残り${event.remaining}／${event.capacity}人`}
@@ -94,7 +96,7 @@ export function EventCard({ event }: EventCardProps) {
 /** カードの1項目。名前（「開催時間：」など）と内容を1行に示す。主催者は示さない（2026-11-30 ユーザーの決定）。 */
 function CardItem({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-x-1">
       <dt className="shrink-0 text-muted">{label}：</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>

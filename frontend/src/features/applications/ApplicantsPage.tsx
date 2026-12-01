@@ -376,7 +376,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
         <caption className="sr-only">応募者</caption>
         <thead className="border-b border-line text-sub">
           <tr>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
               ニックネーム
             </th>
             <th scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
@@ -397,7 +397,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
             <th scope="col" className="px-4 py-3 font-medium">
               状態
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
               操作
             </th>
           </tr>
@@ -408,7 +408,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
               key={applicant.applicationId}
               className="border-b border-line align-top last:border-b-0"
             >
-              <th scope="row" className="px-4 py-3 text-left">
+              <th scope="row" className="min-w-32 px-4 py-3 text-left">
                 <span className="flex items-center gap-2">
                   <Avatar />
                   <ApplicantName applicant={applicant} />
@@ -423,7 +423,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
               <td className="px-4 py-3 whitespace-nowrap">
                 <OptionalItem applicant={applicant} item="gender" />
               </td>
-              <td className="max-w-96 min-w-48 px-4 py-3 break-words whitespace-pre-line">
+              <td className="max-w-96 min-w-36 px-4 py-3 break-words whitespace-pre-line">
                 <ApplicantBio applicant={applicant} />
               </td>
               <td className="px-4 py-3 whitespace-nowrap text-sub">
@@ -432,7 +432,7 @@ function ApplicantCollection({ applicants, renderActions }: ApplicantCollectionP
               <td className="px-4 py-3 whitespace-nowrap">
                 <ApplicationStatusBadge status={applicant.status} />
               </td>
-              <td className="w-64 px-4 py-3">
+              <td className="px-4 py-3 whitespace-nowrap">
                 <div className="flex flex-col items-start gap-2">{renderActions(applicant)}</div>
               </td>
             </tr>

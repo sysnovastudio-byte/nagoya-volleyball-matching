@@ -62,7 +62,7 @@ export function BackButton() {
     : `${parent.name}に戻る`;
 
   return (
-    <div className="mx-auto w-full max-w-288 px-4 pt-2">
+    <div className="mx-auto w-full max-w-280 px-4 pt-2">
       <button
         type="button"
         onClick={() => {

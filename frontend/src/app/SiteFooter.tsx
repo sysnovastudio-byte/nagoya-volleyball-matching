@@ -8,9 +8,9 @@ import { COPYRIGHT_YEAR, SERVICE_NAME } from '../lib/serviceName';
 export function SiteFooter({ hideOnPhone }: { hideOnPhone: boolean }) {
   return (
     <footer
-      className={`border-t border-line bg-surface px-4 py-4 text-sub ${hideOnPhone ? 'hidden lg:block' : ''}`}
+      className={`border-t border-line bg-surface py-4 text-sub ${hideOnPhone ? 'hidden lg:block' : ''}`}
     >
-      <div className="mx-auto flex max-w-288 flex-wrap items-center justify-between gap-x-6 gap-y-1">
+      <div className="mx-auto flex max-w-280 flex-wrap px-4 items-center justify-between gap-x-6 gap-y-1">
         <ul className="flex flex-wrap gap-x-4">
           <li>
             <Link to="/terms" className="inline-flex min-h-11 items-center underline">
