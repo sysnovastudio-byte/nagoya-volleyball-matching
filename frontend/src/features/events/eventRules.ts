@@ -1,4 +1,4 @@
-import { textLength } from '../../lib/text';
+import { hasVisibleText, textLength } from '../../lib/text';
 import type { CreateEventInput, EventKind, Municipality, NagoyaWard, TargetLevel } from './types';
 
 /** 募集の入力の上限（docs/11の2-1・3-3・4-5）。数値はここだけで管理する。 */
@@ -205,7 +205,7 @@ function toValidDate(iso: string) {
 }
 
 function checkText(value: string | null, max: number, required: boolean) {
-  if (value === null || value.trim() === '') return required ? '入力してください。' : undefined;
+  if (value === null || !hasVisibleText(value)) return required ? '入力してください。' : undefined;
   const length = textLength(value);
   return length > max ? tooLongMessage(max, length) : undefined;
 }

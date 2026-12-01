@@ -298,6 +298,47 @@ grant execute on function public.get_profiles(uuid[]) to authenticated;
 
 
 -- ---------------------------------------------------------------------
+-- 紛らわしいニックネーム（DB-21。06の11-1-3、11の3-3）【2026-11-26 承認、2026-11-27 語の決定】
+-- 画面（frontend/src/features/profiles/profileRules.ts の CONFUSING_NICKNAME_WORDS・
+-- normalizeNickname）と同じ語・同じ手順にする。変えるときは両方を直す。
+-- - 比べる形：NFKC → 小文字 → 見えない文字を除く
+-- - 日本語の語：含むものを拒否する。英字の語：名前全体が一致するものだけ拒否する
+-- - 保存済みの名前は変えない（save_profile で保存するときだけ確かめる）
+-- ---------------------------------------------------------------------
+create function private.normalize_nickname(p_nickname text)
+  returns text
+  language sql
+  immutable
+  parallel safe
+  set search_path = ''
+as $$
+  select private.remove_invisible_chars(lower(normalize(p_nickname, nfkc)));
+$$;
+
+revoke all on function private.normalize_nickname(text) from public, anon, authenticated, service_role;
+
+create function private.is_confusing_nickname(p_nickname text)
+  returns boolean
+  language sql
+  immutable
+  parallel safe
+  set search_path = ''
+as $$
+  select
+    exists (
+      select 1
+      from unnest(array['運営', '管理者', '管理人', '事務局', '公式', '退会したユーザー']) as w (word)
+      where strpos(private.normalize_nickname(p_nickname), private.normalize_nickname(w.word)) > 0
+    )
+    or private.normalize_nickname(p_nickname) = any (
+      array['admin', 'administrator', 'official', 'staff', 'support', 'moderator']
+    );
+$$;
+
+revoke all on function private.is_confusing_nickname(text) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
 -- save_profile（06の6-5）
 -- 本人だけ。共通の検証（profiles の行があることを除く）。users の行をロックしてから確かめ、
 -- 退会の処理と同時に送られたプロフィールが残らないようにする（06の4-2）。
@@ -323,6 +364,10 @@ begin
   -- 5-0 の順序：users を先にロックする
   perform 1 from public.users as u where u.id = v_uid for share;
   perform private.require_member(false);
+
+  if private.is_confusing_nickname(p_nickname) then
+    raise exception using errcode = 'P0001', message = 'confusing_nickname';
+  end if;
 
   begin
     insert into public.profiles (user_id, nickname, experience_level, bio, gender)

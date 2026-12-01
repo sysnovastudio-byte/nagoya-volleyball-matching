@@ -6,9 +6,63 @@
 -- - 関数は作るたびに PUBLIC から実行権限を取り消し、必要なロールだけに与える（06の6-1）
 -- - 例外の文言は、決めたコードだけにする（個人情報や判定の中身を書かない。06の12-1 の #2）
 --
--- PR 2 では、users・profiles・user_agreements・user_birthdates に使うものだけを作る。
--- 空白のみの判定の関数への置き換え（01_tables.sql の正規表現）は、まだ行わない（未対応）。
+-- PR 2 では、users・profiles・user_agreements・user_birthdates に使うものと、空白のみの判定を作る。
 -- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+-- 空白のみの判定（06の4章の冒頭）【2026-11-30 ユーザーの決定】
+-- 見えない文字の一覧は、画面（frontend/src/lib/text.ts の INVISIBLE_CHARS）と同じにする。
+-- 変えるときは両方を直す。U+0000 は text に入らないため U+0001 から。
+--   U+0001〜U+0020（制御文字・半角空白）、U+007F〜U+00A0（制御文字・改行しない空白）、
+--   U+1680、U+180E、U+2000〜U+200F（空白・ゼロ幅・LRM・RLM）、
+--   U+2028〜U+202F（区切り・表示方向の埋め込み・狭い空白）、
+--   U+205F〜U+206F（空白・単語結合子・表示方向の分離）、U+3000（全角空白）、U+FEFF
+-- ---------------------------------------------------------------------
+
+-- 見えない文字をすべて除く
+create function private.remove_invisible_chars(p_value text)
+  returns text
+  language sql
+  immutable
+  parallel safe
+  set search_path = ''
+as $$
+  select regexp_replace(
+    p_value,
+    '[\U00000001-\U00000020\U0000007F-\U000000A0\U00001680\U0000180E\U00002000-\U0000200F\U00002028-\U0000202F\U0000205F-\U0000206F\U00003000\U0000FEFF]',
+    '',
+    'g'
+  );
+$$;
+
+revoke all on function private.remove_invisible_chars(text) from public, anon, authenticated, service_role;
+
+-- 見えない文字のほかに1文字以上あるか。null は null（CHECK では通る。必須は NOT NULL で守る）
+create function private.has_visible_text(p_value text)
+  returns boolean
+  language sql
+  immutable
+  parallel safe
+  set search_path = ''
+as $$
+  select private.remove_invisible_chars(p_value) <> '';
+$$;
+
+revoke all on function private.has_visible_text(text) from public, anon, authenticated, service_role;
+
+-- 「空白のみ不可」の列（01_tables.sql）。関数が 01 より後に読まれるため、ここで加える
+alter table public.profiles
+  add constraint profiles_nickname_visible_check check (private.has_visible_text(nickname));
+
+alter table public.events
+  add constraint events_title_visible_check check (private.has_visible_text(title));
+
+alter table public.event_locations
+  add constraint event_locations_address_visible_check check (private.has_visible_text(address));
+
+alter table public.messages
+  add constraint messages_body_visible_check check (private.has_visible_text(body));
 
 
 -- ---------------------------------------------------------------------
