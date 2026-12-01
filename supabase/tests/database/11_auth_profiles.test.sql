@@ -73,7 +73,7 @@ select ok(
   'private に CREATE はない'
 );
 select results_eq(
-  $$select p.proname::text from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+  $$select format('%s', p.proname) from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
     order by 1$$,
   $$values ('get_profiles'), ('is_active_user'), ('save_profile')$$,
@@ -97,7 +97,7 @@ select is_empty(
   'anon・service_role が実行できる public の関数はない'
 );
 select results_eq(
-  $$select p.proname::text, p.prosecdef from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+  $$select format('%s', p.proname), p.prosecdef from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
     order by 1$$,
   $$values ('get_profiles', false), ('save_profile', false)$$,
