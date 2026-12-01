@@ -38,7 +38,7 @@ select is(private.remove_invisible_chars(' 運' || chr(8203) || '営' || chr(122
 
 -- 「空白のみ不可」の列に CHECK がある
 select results_eq(
-  $$select format('%s', conrelid::regclass), format('%s', conname) from pg_constraint
+  $$select conrelid::regclass::text collate "default", conname::text collate "default" from pg_constraint
     where conname like '%\_visible\_check' order by 1$$,
   $$values ('event_locations'::text, 'event_locations_address_visible_check'::text),
            ('events', 'events_title_visible_check'),
