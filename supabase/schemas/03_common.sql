@@ -298,7 +298,7 @@ revoke all on function private.require_member(boolean) from public, anon, authen
 -- 「1日」は直近24時間（DB-05）。ロックを待った分ずれないよう clock_timestamp() で比べる
 -- ---------------------------------------------------------------------
 
--- 操作ごとの上限（1日あたり）。PR 5 以降で通報・会話の開始を加える
+-- 操作ごとの上限（1日あたり。send_message_* は名前の期間あたり）。PR 8 で通報を加える
 create function private.rate_limit_of(p_action text)
   returns integer
   language sql
@@ -309,6 +309,9 @@ as $$
   select case p_action
     when 'create_event' then 5
     when 'apply_to_event' then 20
+    when 'start_conversation' then 10
+    when 'send_message_minute' then 10
+    when 'send_message_hour' then 60
   end;
 $$;
 
@@ -325,3 +328,24 @@ as $$
 $$;
 
 revoke all on function private.lock_rate_limit(text, uuid) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
+-- 相手の事情（06の5-0・5-3、PR 5）。申請（30）と会話（40）で使う。
+-- 相手が利用中の一般ユーザーなら true。
+-- PR 6 で、ここに双方向のブロックの判定を加える（どちらかがブロックしていれば false）
+-- ---------------------------------------------------------------------
+create function private.is_counterpart_available(p_self uuid, p_other uuid)
+  returns boolean
+  language sql
+  stable
+  security definer
+  set search_path = ''
+as $$
+  select exists (
+    select 1 from public.users as u
+    where u.id = p_other and u.status = 'active' and u.role = 'user'
+  );
+$$;
+
+revoke all on function private.is_counterpart_available(uuid, uuid) from public, anon, authenticated, service_role;

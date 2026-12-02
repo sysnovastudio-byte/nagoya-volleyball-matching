@@ -18,7 +18,7 @@
 
 -- ---------------------------------------------------------------------
 -- 相手の事情による拒否（5-0・5-3）。相手が利用中の一般ユーザーでなければ counterpart_unavailable。
--- PR 6 で、ここにブロックの判定（双方向）を加える。同じコードにまとめる（Q-20）。
+-- 判定は private.is_counterpart_available（03_common.sql。PR 6 でブロックを加える）。同じコードにまとめる（Q-20）。
 -- 自分で確かめられる条件（期限・定員・回数など）をすべて調べた後に呼ぶ（5-0）
 -- ---------------------------------------------------------------------
 create function private.assert_counterpart_available(p_self uuid, p_other uuid)
@@ -29,13 +29,9 @@ create function private.assert_counterpart_available(p_self uuid, p_other uuid)
   set search_path = ''
 as $$
 begin
-  if not exists (
-    select 1 from public.users as u
-    where u.id = p_other and u.status = 'active' and u.role = 'user'
-  ) then
+  if not private.is_counterpart_available(p_self, p_other) then
     raise exception using errcode = 'P0001', message = 'counterpart_unavailable';
   end if;
-  -- PR 6：p_self と p_other のどちらかがブロックしていれば、同じコードで断る
 end;
 $$;
 
