@@ -72,17 +72,20 @@ select ok(
   and not has_schema_privilege('service_role', 'private', 'CREATE'),
   'private に CREATE はない'
 );
-select results_eq(
+-- PR 3 の募集の関数を含む（06の6-1。並びの規則に左右されないよう、集合で比べる）
+select set_eq(
   $$select p.proname::text collate "default" from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
-    where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-    order by 1$$,
-  $$values ('get_profiles'), ('is_active_user'), ('save_profile')$$,
-  'authenticated が実行できる private の関数は、処理本体と RLS の判定だけ'
+    where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
+  $$values ('add_event_photo'), ('can_read_event_location'), ('can_view_event_photo'), ('cancel_event'),
+           ('create_event'), ('get_event'), ('get_my_events'), ('get_profiles'), ('has_applied_event'),
+           ('has_hosted_events'), ('hide_my_event'), ('is_active_user'), ('list_events'), ('save_profile')$$,
+  'authenticated が実行できる private の関数は、処理本体と RLS・Storage の判定だけ'
 );
-select is_empty(
-  $$select p.oid from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+select set_eq(
+  $$select p.proname::text collate "default" from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('anon', p.oid, 'EXECUTE')$$,
-  'anon が実行できる private の関数はない（募集の関数は PR 3）'
+  $$values ('can_view_event_photo'), ('get_event'), ('list_events')$$,
+  'anon が実行できる private の関数は、list_events・get_event の本体と、写真の Storage のポリシーの判定だけ'
 );
 select is_empty(
   $$select p.oid from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
@@ -91,16 +94,21 @@ select is_empty(
 );
 select is_empty(
   $$select p.oid from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and (has_function_privilege('anon', p.oid, 'EXECUTE')
-        or has_function_privilege('service_role', p.oid, 'EXECUTE'))$$,
-  'anon・service_role が実行できる public の関数はない'
+    where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'EXECUTE')$$,
+  'service_role が実行できる public の関数はない'
 );
-select results_eq(
+select set_eq(
   $$select p.proname::text collate "default", p.prosecdef from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
-    where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-    order by 1$$,
-  $$values ('get_profiles', false), ('save_profile', false)$$,
+    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')$$,
+  $$values ('get_event', false), ('list_events', false)$$,
+  'anon が実行できる public の関数は list_events・get_event の入口だけで、SECURITY INVOKER'
+);
+select set_eq(
+  $$select p.proname::text collate "default", p.prosecdef from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
+  $$values ('add_event_photo', false), ('cancel_event', false), ('create_event', false), ('get_event', false),
+           ('get_my_events', false), ('get_profiles', false), ('has_hosted_events', false),
+           ('hide_my_event', false), ('list_events', false), ('save_profile', false)$$,
   'authenticated が実行できる public の関数は入口だけで、SECURITY INVOKER'
 );
 select ok(
