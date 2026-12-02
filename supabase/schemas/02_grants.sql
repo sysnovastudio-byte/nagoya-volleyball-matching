@@ -89,3 +89,16 @@ grant select (
 grant select on table public.event_locations to authenticated;
 
 -- event_photos：表の権限は与えない。置き場所は get_event・list_events が返す
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 4：feat/APP-01-applications）
+-- ---------------------------------------------------------------------
+
+-- event_participants：自分の申請と、自分が主催する非表示でない募集への申請だけ（RLS。06の6-4）。
+-- 取り消しの理由（revoke_reason）は参加者に見せないため、本人が一覧から削除したか（hidden_by_user_at）は
+-- 主催者に見せないため、どちらも与えない。未ログインには与えない
+grant select (
+  id, event_id, host_id, user_id, attempt_no, status, applied_at, decided_at, cancelled_at,
+  revoked_at, retracted_at, updated_at
+) on table public.event_participants to authenticated;

@@ -298,7 +298,7 @@ revoke all on function private.require_member(boolean) from public, anon, authen
 -- 「1日」は直近24時間（DB-05）。ロックを待った分ずれないよう clock_timestamp() で比べる
 -- ---------------------------------------------------------------------
 
--- 操作ごとの上限（1日あたり）。PR 4 以降で申請・通報・会話の開始を加える
+-- 操作ごとの上限（1日あたり）。PR 5 以降で通報・会話の開始を加える
 create function private.rate_limit_of(p_action text)
   returns integer
   language sql
@@ -308,6 +308,7 @@ create function private.rate_limit_of(p_action text)
 as $$
   select case p_action
     when 'create_event' then 5
+    when 'apply_to_event' then 20
   end;
 $$;
 

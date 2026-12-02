@@ -72,13 +72,16 @@ select ok(
   and not has_schema_privilege('service_role', 'private', 'CREATE'),
   'private に CREATE はない'
 );
--- PR 3 の募集の関数を含む（06の6-1。並びの規則に左右されないよう、集合で比べる）
+-- PR 3 の募集・PR 4 の申請の関数を含む（06の6-1。並びの規則に左右されないよう、集合で比べる）
 select set_eq(
   $$select p.proname::text collate "default" from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
   $$values ('can_read_event_location'), ('can_view_event_photo'), ('cancel_event'),
            ('create_event'), ('get_event'), ('get_my_events'), ('get_profiles'), ('has_applied_event'),
-           ('has_hosted_events'), ('hide_my_event'), ('is_active_user'), ('list_events'), ('save_profile')$$,
+           ('has_hosted_events'), ('hide_my_event'), ('is_active_user'), ('list_events'), ('save_profile'),
+           ('apply_to_event'), ('approve_application'), ('reject_application'), ('revoke_approval'),
+           ('cancel_participation'), ('retract_application'), ('hide_my_participation'),
+           ('list_event_applicants'), ('get_my_participations'), ('is_event_unhidden')$$,
   'authenticated が実行できる private の関数は、処理本体と RLS・Storage の判定だけ'
 );
 select set_eq(
@@ -110,7 +113,10 @@ select set_eq(
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
   $$values ('cancel_event', false), ('create_event', false), ('get_event', false),
            ('get_my_events', false), ('get_profiles', false), ('has_hosted_events', false),
-           ('hide_my_event', false), ('list_events', false), ('save_profile', false)$$,
+           ('hide_my_event', false), ('list_events', false), ('save_profile', false),
+           ('apply_to_event', false), ('approve_application', false), ('reject_application', false),
+           ('revoke_approval', false), ('cancel_participation', false), ('retract_application', false),
+           ('hide_my_participation', false), ('list_event_applicants', false), ('get_my_participations', false)$$,
   'authenticated が実行できる public の関数は入口だけで、SECURITY INVOKER'
 );
 select ok(

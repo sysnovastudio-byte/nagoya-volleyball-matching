@@ -2,7 +2,8 @@
 #
 # Actions の中の Docker で `supabase start` を動かし、supabase/migrations/ から作った新しい DB に
 # `supabase test db` で supabase/tests/ の試験を流す。
-# 続けて、Storage・Data API を通した確認（supabase/tests/storage/、docs/06 の12-1 の#6）と、
+# 続けて、Storage・Data API を通した確認（supabase/tests/storage/、docs/06 の12-1 の#6）、
+# 申請の同時の操作の試験（supabase/tests/concurrency/、PR 4）と、
 # 写真を置く Edge Function の確認（supabase/tests/functions/。`supabase functions serve` で動かす）を Node で動かす。
 # 秘密の値は使わず、開発用・本番用のプロジェクトにはつながない。
 # 手動実行（workflow_dispatch）でも、選んだブランチで動かせる。
@@ -49,6 +50,10 @@ jobs:
       - name: Storage・Data API の確認
         if: success() || failure()
         run: node supabase/tests/storage/event_photos.mjs
+      # 申請の同時の操作（docs/13 の3-1。PR 4）。開発用の依存の pg で接続を2本以上開いて同時に呼ぶ
+      - name: 申請の同時の操作の試験
+        if: success() || failure()
+        run: node supabase/tests/concurrency/applications.mjs
       # JPEG のメタデータの切り取りの単体の試験（Edge Function の部品。Node 26 が .ts の型を消して読む）
       - name: JPEG の切り取りの単体の試験
         if: success() || failure()
