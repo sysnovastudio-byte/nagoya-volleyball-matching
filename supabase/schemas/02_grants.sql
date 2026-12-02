@@ -102,3 +102,20 @@ grant select (
   id, event_id, host_id, user_id, attempt_no, status, applied_at, decided_at, cancelled_at,
   revoked_at, retracted_at, updated_at
 ) on table public.event_participants to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 5：feat/MSG-01-conversations）
+-- ---------------------------------------------------------------------
+
+-- conversations：自分が当事者の会話だけ（RLS。06の6-4）。既読の位置（*_last_read_seq）は相手の既読を
+-- 見せないため与えない（14-4。自分の「未読あり」は get_my_conversations が返す）。未ログインには与えない
+grant select (
+  id, event_id, host_id, inquirer_id, started_by, created_at, last_message_at
+) on table public.conversations to authenticated;
+
+-- messages：自分が当事者の会話のメッセージだけ（RLS。06の5-7）。client_request_id を除く列（06の6-1）。
+-- 追加は send_message だけ（直接の INSERT の権限を与えない）
+grant select (
+  id, seq, conversation_id, sender_id, body, created_at
+) on table public.messages to authenticated;

@@ -54,6 +54,10 @@ jobs:
       - name: 申請の同時の操作の試験
         if: success() || failure()
         run: node supabase/tests/concurrency/applications.mjs
+      # 会話・メッセージの同時の操作（PR 5）
+      - name: 会話の同時の操作の試験
+        if: success() || failure()
+        run: node supabase/tests/concurrency/conversations.mjs
       # JPEG のメタデータの切り取りの単体の試験（Edge Function の部品。Node 26 が .ts の型を消して読む）
       - name: JPEG の切り取りの単体の試験
         if: success() || failure()
