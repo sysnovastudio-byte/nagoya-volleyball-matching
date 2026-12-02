@@ -967,13 +967,19 @@ grant execute on function public.hide_my_event(uuid) to authenticated;
 
 
 -- ---------------------------------------------------------------------
--- add_event_photo（docs/13 の PR 3、06の4-20・7-1）：主催者。開催開始前で、中止・非表示でない募集。
--- 3枚まで。「写っている人の同意を得ています」が必須。写真の行を作り、置き場所を返す。
--- ファイルは、写真を置く Edge Function（別のPR）が、この関数の後に service_role で置く
--- ロック：users（自分、FOR SHARE）→ events（FOR NO KEY UPDATE。枚数を数える間、同じ募集への追加を待たせる）
+-- add_event_photo（06の4-20・7-1、docs/13 の PR 3・写真の Edge Function の PR）：**サーバー専用**。
+-- 写真を置く Edge Function（supabase/functions/upload-event-photo）だけが service_role で呼ぶ
+-- 【2026-12-02 ユーザーの決定：authenticated から呼べないようにする】。
+-- Edge Function が、メタデータを切り取ったファイルを先に置き、この関数で記録する。
+-- p_host_id は、Edge Function が検証済みの JWT から求めた操作者（06の6-2。利用者の入力を渡さない）。
+-- p_photo_id は、Edge Function が決めてファイルの名前に使った ID。
+-- 主催者。開催開始前で、中止・非表示でない募集。3枚まで。「写っている人の同意を得ています」が必須。
+-- ロック：users（操作者、FOR SHARE）→ events（FOR NO KEY UPDATE。枚数を数える間、同じ募集への追加を待たせる）
 -- ---------------------------------------------------------------------
 create function private.add_event_photo(
+  p_host_id uuid,
   p_event_id uuid,
+  p_photo_id uuid,
   p_byte_size integer,
   p_width integer,
   p_height integer,
@@ -989,16 +995,18 @@ create function private.add_event_photo(
   set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := p_host_id;
   v_event public.events;
   v_count integer;
-  v_id uuid := gen_random_uuid();
 begin
   if v_uid is null then
     raise exception using errcode = 'P0001', message = 'auth_required';
   end if;
+  if p_photo_id is null then
+    raise exception using errcode = 'P0001', message = 'invalid_photo';
+  end if;
   perform 1 from public.users as u where u.id = v_uid for share;
-  perform private.require_member(true);
+  perform private.require_member_of(v_uid, true);
 
   select * into v_event
   from public.events as e
@@ -1025,30 +1033,32 @@ begin
       thumbnail_path, thumbnail_byte_size, thumbnail_width, thumbnail_height, consent_confirmed_at
     )
     values (
-      v_id, v_event.id, v_uid, v_count + 1,
-      v_event.id::text || '/' || v_id::text || '.jpg', p_byte_size, p_width, p_height,
-      v_event.id::text || '/' || v_id::text || '_thumb.jpg', p_thumbnail_byte_size, p_thumbnail_width,
+      p_photo_id, v_event.id, v_uid, v_count + 1,
+      v_event.id::text || '/' || p_photo_id::text || '.jpg', p_byte_size, p_width, p_height,
+      v_event.id::text || '/' || p_photo_id::text || '_thumb.jpg', p_thumbnail_byte_size, p_thumbnail_width,
       p_thumbnail_height, clock_timestamp()
     );
   exception
-    when check_violation or not_null_violation or numeric_value_out_of_range then
+    when check_violation or not_null_violation or numeric_value_out_of_range or unique_violation then
       raise exception using errcode = 'P0001', message = 'invalid_photo';
   end;
 
   return query select
-    v_id,
-    v_event.id::text || '/' || v_id::text || '.jpg',
-    v_event.id::text || '/' || v_id::text || '_thumb.jpg';
+    p_photo_id,
+    v_event.id::text || '/' || p_photo_id::text || '.jpg',
+    v_event.id::text || '/' || p_photo_id::text || '_thumb.jpg';
 end;
 $$;
 
-revoke all on function private.add_event_photo(uuid, integer, integer, integer, integer, integer, integer, boolean)
+revoke all on function private.add_event_photo(uuid, uuid, uuid, integer, integer, integer, integer, integer, integer, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function private.add_event_photo(uuid, integer, integer, integer, integer, integer, integer, boolean)
-  to authenticated;
+grant execute on function private.add_event_photo(uuid, uuid, uuid, integer, integer, integer, integer, integer, integer, boolean)
+  to service_role;
 
 create function public.add_event_photo(
+  p_host_id uuid,
   p_event_id uuid,
+  p_photo_id uuid,
   p_byte_size integer,
   p_width integer,
   p_height integer,
@@ -1064,15 +1074,15 @@ create function public.add_event_photo(
   set search_path = ''
 as $$
   select * from private.add_event_photo(
-    p_event_id, p_byte_size, p_width, p_height,
+    p_host_id, p_event_id, p_photo_id, p_byte_size, p_width, p_height,
     p_thumbnail_byte_size, p_thumbnail_width, p_thumbnail_height, p_consent_confirmed
   );
 $$;
 
-revoke all on function public.add_event_photo(uuid, integer, integer, integer, integer, integer, integer, boolean)
+revoke all on function public.add_event_photo(uuid, uuid, uuid, integer, integer, integer, integer, integer, integer, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.add_event_photo(uuid, integer, integer, integer, integer, integer, integer, boolean)
-  to authenticated;
+grant execute on function public.add_event_photo(uuid, uuid, uuid, integer, integer, integer, integer, integer, integer, boolean)
+  to service_role;
 
 
 -- ---------------------------------------------------------------------
@@ -1080,7 +1090,7 @@ grant execute on function public.add_event_photo(uuid, integer, integer, integer
 -- バケット event-photos（非公開、JPEG だけ、2MBまで。supabase/config.jsonc）。
 -- 閲覧（期限付きURLの作成）：その募集の詳細を見られる人（5-12）だけ。未ログインを含む。
 -- 追加・上書き・削除：利用者には許可しない（ポリシーを作らない）。ファイルは Edge Function が
--- service_role で置き、サーバー側で JPEG に描き直して位置情報など（EXIF）を消す
+-- service_role で置く。画像を描き直さず、位置情報など（EXIF・XMP・IPTC などのメタデータ）の部分を切り取る
 -- ---------------------------------------------------------------------
 create policy event_photos_select_viewable
   on storage.objects
