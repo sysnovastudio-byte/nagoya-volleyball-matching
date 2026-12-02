@@ -21,6 +21,7 @@ const status = JSON.parse(
   execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', shell: process.platform === 'win32' }),
 );
 const API = status.API_URL;
+const DB_URL = status.DB_URL;
 // JWT の形の鍵（anon・service_role）を使う。Storage は Authorization の JWT でロールを決めるため
 const ANON = status.ANON_KEY;
 const SERVICE = status.SERVICE_ROLE_KEY;
@@ -28,7 +29,6 @@ if (!API || !ANON || !SERVICE || !DB_URL) {
   console.log(`not ok - supabase status の出力に必要な値がない：${Object.keys(status).join(', ')}`);
   process.exit(1);
 }
-const DB_URL = status.DB_URL;
 const BUCKET = 'event-photos';
 
 let failures = 0;

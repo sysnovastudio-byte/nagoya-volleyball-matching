@@ -136,7 +136,7 @@ $$;
 -- 日付の境目の試験用：犬山市に、日本時間の「今日から20日後」の0:00 ちょうどに始まる募集
 select pg_temp.event(
   'cccccccc-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002',
-  ((private.jst_date(now()) + 20)::timestamp at time zone 'Asia/Tokyo'), 'inuyama', null
+  (((now() at time zone 'Asia/Tokyo')::date + 20)::timestamp at time zone 'Asia/Tokyo'), 'inuyama', null
 );
 
 -- O の分は直接作ったため、回数の試験には使わない
@@ -302,12 +302,12 @@ select is(
   '受付中の絞り込みは、満員を除く'
 );
 select set_eq(
-  $$select id from public.list_events(p_date_from => private.jst_date(now()) + 20, p_date_to => private.jst_date(now()) + 20)$$,
+  $$select id from public.list_events(p_date_from => (now() at time zone 'Asia/Tokyo')::date + 20, p_date_to => (now() at time zone 'Asia/Tokyo')::date + 20)$$,
   $$values ('cccccccc-0000-4000-8000-000000000001'::uuid)$$,
   '日付の絞り込みは日本時間の開催日で数え、0:00 ちょうどの募集はその日に入る'
 );
 select is_empty(
-  $$select 1 from public.list_events(p_municipality => 'inuyama', p_date_to => private.jst_date(now()) + 19)$$,
+  $$select 1 from public.list_events(p_municipality => 'inuyama', p_date_to => (now() at time zone 'Asia/Tokyo')::date + 19)$$,
   '前の日までの絞り込みには入らない'
 );
 select set_eq(
@@ -525,9 +525,9 @@ select throws_ok(
   'P0001', 'event_not_found', '非表示の募集には写真を載せられない'
 );
 select results_eq(
-  $select jsonb_array_length(photos), photos -> 0 ->> 'id', (photos -> 2 ->> 'width')::integer
-    from public.get_event('eeeeeeee-0000-4000-8000-000000000001')$,
-  $values (3, 'ffffffff-0000-4000-8000-000000000001'::text, 1200)$,
+  $$select jsonb_array_length(photos), photos -> 0 ->> 'id', (photos -> 2 ->> 'width')::integer
+    from public.get_event('eeeeeeee-0000-4000-8000-000000000001')$$,
+  $$values (3, 'ffffffff-0000-4000-8000-000000000001'::text, 1200)$$,
   'get_event は写真を3枚、並び順で返す'
 );
 
