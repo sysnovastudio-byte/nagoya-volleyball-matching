@@ -56,7 +56,7 @@ jobs:
       # 写真を置く Edge Function（supabase/functions/upload-event-photo）を手元で動かして確かめる
       - name: Edge Function を動かす
         if: success() || failure()
-        run: nohup npx supabase functions serve > "$RUNNER_TEMP/functions-serve.log" 2>&1 &
+        run: nohup npx supabase functions serve --env-file supabase/tests/functions/serve.env > "$RUNNER_TEMP/functions-serve.log" 2>&1 &
       - name: 写真の Edge Function の確認
         if: success() || failure()
         run: node supabase/tests/functions/upload_event_photo.mjs

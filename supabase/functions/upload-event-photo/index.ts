@@ -15,6 +15,7 @@
 //
 // 秘密の値（service_role の鍵）は、Supabase が Edge Function に渡す環境変数だけから読む。画面には返さない。
 
+import { isAllowedOrigin, parseAllowedOrigins } from './cors.ts';
 import { stripJpegMetadata } from './jpeg.ts';
 
 const BUCKET = 'event-photos';
@@ -37,16 +38,24 @@ const DB_ERRORS: Record<string, number> = {
   invalid_photo: 400,
 };
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+// 呼べるサイト（CORS）。秘密情報 ALLOWED_ORIGINS で決める（開発用は local、本番用は https://volleiko.com）
+const ALLOWED_ORIGINS = parseAllowedOrigins(Deno.env.get('ALLOWED_ORIGINS'));
 
-function json(status: number, body: Record<string, unknown>): Response {
+// Origin のない呼び出し（ブラウザ以外）は CORS の対象外。Origin があれば、許したサイトのときだけ見出しを返す
+function corsHeaders(origin: string | null): Record<string, string> {
+  if (!origin) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
+
+function json(status: number, body: Record<string, unknown>, cors: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
+    headers: { ...cors, 'Content-Type': 'application/json' },
   });
 }
 
@@ -111,35 +120,41 @@ async function remove(paths: string[]): Promise<void> {
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  const origin = req.headers.get('Origin');
+  if (origin !== null && !isAllowedOrigin(origin, ALLOWED_ORIGINS)) {
+    return json(403, { error: 'origin_not_allowed' });
+  }
+  const cors = corsHeaders(origin);
+  const reply = (status: number, body: Record<string, unknown>) => json(status, body, cors);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
 
   const userId = await userIdOf(req);
-  if (!userId) return json(401, { error: 'auth_required' });
+  if (!userId) return reply(401, { error: 'auth_required' });
 
   const length = Number(req.headers.get('Content-Length') ?? '');
-  if (!Number.isFinite(length) || length <= 0) return json(411, { error: 'length_required' });
-  if (length > MAX_REQUEST_BYTES) return json(413, { error: 'file_too_large' });
+  if (!Number.isFinite(length) || length <= 0) return reply(411, { error: 'length_required' });
+  if (length > MAX_REQUEST_BYTES) return reply(413, { error: 'file_too_large' });
   if (!(req.headers.get('Content-Type') ?? '').startsWith('multipart/form-data')) {
-    return json(415, { error: 'invalid_request' });
+    return reply(415, { error: 'invalid_request' });
   }
 
   let form: FormData;
   try {
     form = await req.formData();
   } catch {
-    return json(400, { error: 'invalid_request' });
+    return reply(400, { error: 'invalid_request' });
   }
 
   const eventId = form.get('event_id');
-  if (typeof eventId !== 'string' || !UUID.test(eventId)) return json(400, { error: 'invalid_request' });
-  if (form.get('consent') !== 'true') return json(400, { error: 'photo_consent_required' });
+  if (typeof eventId !== 'string' || !UUID.test(eventId)) return reply(400, { error: 'invalid_request' });
+  if (form.get('consent') !== 'true') return reply(400, { error: 'photo_consent_required' });
 
   const photo = await readJpeg(form.get('photo'), MAX_PHOTO_SIDE);
-  if ('error' in photo) return json(photo.error === 'file_too_large' ? 413 : 400, { error: photo.error });
+  if ('error' in photo) return reply(photo.error === 'file_too_large' ? 413 : 400, { error: photo.error });
   const thumbnail = await readJpeg(form.get('thumbnail'), MAX_THUMBNAIL_SIDE);
   if ('error' in thumbnail) {
-    return json(thumbnail.error === 'file_too_large' ? 413 : 400, { error: thumbnail.error, field: 'thumbnail' });
+    return reply(thumbnail.error === 'file_too_large' ? 413 : 400, { error: thumbnail.error, field: 'thumbnail' });
   }
 
   // ファイルの名前（event_photos.id と同じ）。置き場所は DB の CHECK と同じ形
@@ -155,7 +170,7 @@ async function handle(req: Request): Promise<Response> {
   ] as const) {
     if (!(await upload(path, bytes))) {
       if (placed.length > 0) await remove(placed);
-      return json(500, { error: 'upload_failed' });
+      return reply(500, { error: 'upload_failed' });
     }
     placed.push(path);
   }
@@ -180,13 +195,13 @@ async function handle(req: Request): Promise<Response> {
   if (!rpc.ok) {
     await remove(placed);
     const reason = result && typeof result.message === 'string' ? result.message : '';
-    if (reason in DB_ERRORS) return json(DB_ERRORS[reason], { error: reason });
+    if (reason in DB_ERRORS) return reply(DB_ERRORS[reason], { error: reason });
     console.error('add_event_photo が失敗', rpc.status);
-    return json(500, { error: 'record_failed' });
+    return reply(500, { error: 'record_failed' });
   }
 
   const row = Array.isArray(result) ? result[0] : null;
-  return json(201, {
+  return reply(201, {
     photo_id: row?.photo_id ?? photoId,
     storage_path: row?.storage_path ?? photoPath,
     thumbnail_path: row?.thumbnail_path ?? thumbnailPath,

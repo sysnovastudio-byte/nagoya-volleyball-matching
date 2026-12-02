@@ -256,6 +256,22 @@ async function main() {
   check(photoCount(eventId) === 3, '写真の記録は3枚のまま');
   check((await storedNames(eventId)).length === 6, '4枚目のファイルは残らない（本体と小さい版の3組だけ）');
 
+  // --- 呼べるサイト（CORS。試験では ALLOWED_ORIGINS=local） ---
+  let pre = await fetch(FUNCTION_URL, {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://localhost:5173', 'Access-Control-Request-Method': 'POST' },
+  });
+  check(
+    pre.status < 300 && pre.headers.get('access-control-allow-origin') === 'http://localhost:5173',
+    '開発中は localhost から呼べる（許したサイトを返す）',
+    pre.status,
+  );
+  pre = await fetch(FUNCTION_URL, {
+    method: 'POST',
+    headers: { Origin: 'https://evil.example', apikey: ANON, Authorization: `Bearer ${host.token}` },
+  });
+  check(pre.status === 403 && !pre.headers.get('access-control-allow-origin'), '許していないサイトからは断る', pre.status);
+
   // --- 利用者が add_event_photo を直接呼べない ---
   const direct = {
     p_host_id: host.id,
