@@ -264,3 +264,37 @@ end;
 $$;
 
 revoke all on function private.require_member(boolean) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
+-- 操作回数（06の5-10・14-2、PR 3）
+-- 上限の数値はここだけで管理する。行は消えない表を数える（14-2）。
+-- 「1日」は直近24時間（DB-05）。ロックを待った分ずれないよう clock_timestamp() で比べる
+-- ---------------------------------------------------------------------
+
+-- 操作ごとの上限（1日あたり）。PR 4 以降で申請・通報・会話の開始を加える
+create function private.rate_limit_of(p_action text)
+  returns integer
+  language sql
+  immutable
+  parallel safe
+  set search_path = ''
+as $$
+  select case p_action
+    when 'create_event' then 5
+  end;
+$$;
+
+revoke all on function private.rate_limit_of(text) from public, anon, authenticated, service_role;
+
+-- 利用者と操作の種類ごとの勧告的ロック（5-0 のロックの順序の1番目）。トランザクションの終わりで外れる
+create function private.lock_rate_limit(p_action text, p_user_id uuid)
+  returns void
+  language sql
+  volatile
+  set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended(p_action || ':' || p_user_id::text, 0));
+$$;
+
+revoke all on function private.lock_rate_limit(text, uuid) from public, anon, authenticated, service_role;

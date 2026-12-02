@@ -71,3 +71,21 @@ grant select on table public.users to authenticated;
 
 -- profiles：自分の行だけ（RLS。06の6-4）。他人の分は get_profiles で返す
 grant select on table public.profiles to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 3：feat/EVT-01-events）
+-- ---------------------------------------------------------------------
+
+-- events：見られる募集だけ（RLS。06の6-4）。client_request_id を除く列だけ（06の6-1。MVP に revision はない）。
+-- 未ログインには与えない（list_events・get_event を使う）
+grant select (
+  id, host_id, sport, title, starts_at, ends_at, municipality, ward, target_levels, kind,
+  description, belongings, capacity, fee, website_url, status, cancelled_at, hidden_at,
+  hidden_by_host_at, created_at, updated_at
+) on table public.events to authenticated;
+
+-- event_locations：住所を読めるのは主催者（と、PR 4 で承認された参加者）だけ（RLS。06の5-4）
+grant select on table public.event_locations to authenticated;
+
+-- event_photos：表の権限は与えない。置き場所は get_event・list_events が返す

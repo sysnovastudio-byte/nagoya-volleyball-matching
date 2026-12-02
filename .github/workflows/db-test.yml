@@ -2,6 +2,7 @@
 #
 # Actions の中の Docker で `supabase start` を動かし、supabase/migrations/ から作った新しい DB に
 # `supabase test db` で supabase/tests/ の試験を流す。
+# 続けて、Storage・Data API を通した確認（supabase/tests/storage/、docs/06 の12-1 の#6）を Node で動かす。
 # 秘密の値は使わず、開発用・本番用のプロジェクトにはつながない。
 # 手動実行（workflow_dispatch）でも、選んだブランチで動かせる。
 name: DB の試験
@@ -36,13 +37,17 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      # DB と認証（auth スキーマを作る gotrue）だけを動かす
-      - name: supabase start（DB と認証だけ）
+      # DB・認証（gotrue）・Storage・Data API（postgrest）と、その入口（kong）だけを動かす（PR 3 から Storage を加えた）
+      - name: supabase start（DB・認証・Storage・Data API）
         run: >-
           npx supabase start
-          -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: supabase test db
         run: npx supabase test db
+      # Storage の検証（docs/06 の12-1 の#6）と Data API の確認。psql は ubuntu-latest に入っている
+      - name: Storage・Data API の確認
+        if: success() || failure()
+        run: node supabase/tests/storage/event_photos.mjs
       - name: 止める
         if: always()
         run: npx supabase stop --no-backup || true
