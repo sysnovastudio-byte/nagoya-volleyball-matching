@@ -11,7 +11,7 @@
 -- - ロックの順（5-0）：回数の勧告的ロック → users（両者、ID の小さい順、FOR SHARE）→ events（FOR SHARE）
 --   → conversations。相手の ID は、変わらない列からロックの前に求める
 -- - 時刻はロックの後の clock_timestamp() で比べる（5-0）
--- - ブロック（PR 6）は private.is_counterpart_available（03_common.sql）に入れる。
+-- - ブロック（PR 6）は private.is_counterpart_available（03_common.sql）で判定する。
 --   メッセージの通知は、通知の種類（docs/12 の SCR-012）にないため作らない
 -- - Realtime は使わない（M-07）
 -- =====================================================================
@@ -118,7 +118,7 @@ create policy messages_select_party
 --    問い合わせる人：承認済みなら送信できる期間内、それ以外（申請前の質問）は開催開始前で中止でない。
 --    主催者：相手の申請が承認待ち・承認済みで、送信できる期間内
 -- 4. 直近24時間に始めた会話が上限（10件）なら rate_limited
--- 5. 相手の事情（PR 6 でブロック）。3・5 と、ない・自分の募集・他人の申請は、どれも cannot_send
+-- 5. 相手の事情（停止・退会・双方向のブロック）。3・5 と、ない・自分の募集・他人の申請は、どれも cannot_send
 -- 6. 主催者と問い合わせた人が同時に始めても、一意制約で1つにまとめる
 -- ---------------------------------------------------------------------
 create function private.start_conversation(p_event_id uuid, p_participant_id uuid)
@@ -257,7 +257,7 @@ grant execute on function public.start_conversation(uuid, uuid) to authenticated
 -- 2. 送信者の勧告的ロック → 同じ client_request_id があれば、回数に数えずにそれを返す
 -- 3. users（両者、FOR SHARE）→ 共通の検証 → 送信できる期間（ロックの後の clock_timestamp()）
 -- 4. ロックの後に直近の送信数を数える（1分10通・1時間60通）→ rate_limited
--- 5. 相手の事情（PR 6 でブロック）→ cannot_send
+-- 5. 相手の事情（停止・退会・双方向のブロック）→ cannot_send
 -- 6. 会話の行をロックしてから追加し（seq と created_at の順を会話の中でそろえる）、last_message_at を更新する
 -- 本文は空白だけ・1,000文字を超えると invalid_body（01・03 の CHECK）
 -- ---------------------------------------------------------------------

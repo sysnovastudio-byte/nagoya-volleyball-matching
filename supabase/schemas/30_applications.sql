@@ -10,7 +10,7 @@
 --   → events（FOR NO KEY UPDATE）→ event_participants（FOR UPDATE）。
 --   相手の ID は、変わらない列（event_participants の event_id・host_id・user_id）からロックの前に求める
 -- - 時刻はロックの後の clock_timestamp() で比べる（5-0）
--- - ブロック（PR 6）と通知（PR 7）は、判定と通知を入れる場所だけ用意する
+-- - ブロック（PR 6）は申請だけを断り、承認は断らない（11の3-1）。通知（PR 7）は入れる場所だけ用意する
 --   （private.assert_counterpart_available・private.notify_application）
 -- - 取り消しの理由（revoke_reason）は記録するが、参加者には見せない（表の SELECT の権限を与えず、関数も返さない）
 -- =====================================================================
@@ -18,7 +18,7 @@
 
 -- ---------------------------------------------------------------------
 -- 相手の事情による拒否（5-0・5-3）。相手が利用中の一般ユーザーでなければ counterpart_unavailable。
--- 判定は private.is_counterpart_available（03_common.sql。PR 6 でブロックを加える）。同じコードにまとめる（Q-20）。
+-- 判定は private.is_counterpart_available（03_common.sql。双方向のブロックを含む）。同じコードにまとめる（Q-20）。
 -- 自分で確かめられる条件（期限・定員・回数など）をすべて調べた後に呼ぶ（5-0）
 -- ---------------------------------------------------------------------
 create function private.assert_counterpart_available(p_self uuid, p_other uuid)
@@ -166,7 +166,7 @@ create policy event_participants_select_own_or_host
 -- 3. 過去の申請：有効な申請があれば already_applied、却下・取り消しの記録があれば reapply_not_allowed、
 --    合計3回に達していれば application_limit（Q-14）
 -- 4. 直近24時間の申請が上限（20件）なら rate_limited（取り下げ・キャンセルしても減らない）
--- 5. 相手の事情（主催者が利用中でない。PR 6 でブロック）は counterpart_unavailable
+-- 5. 相手の事情（主催者が利用中でない・双方向のブロック）は counterpart_unavailable
 -- 6. attempt_no は過去の申請数＋1。部分一意インデックスに反したら already_applied（5-2）
 -- ---------------------------------------------------------------------
 create function private.apply_to_event(p_event_id uuid)
@@ -372,7 +372,13 @@ begin
     v_increase := true;
   end if;
 
-  perform private.assert_counterpart_available(v_event.host_id, v_app.user_id);
+  -- すでにある申請はブロックの影響を受けない（11の3-1）。申請者が利用中かだけを判定する
+  if not exists (
+    select 1 from public.users as u
+    where u.id = v_app.user_id and u.status = 'active' and u.role = 'user'
+  ) then
+    raise exception using errcode = 'P0001', message = 'counterpart_unavailable';
+  end if;
 
   if v_increase then
     update public.events set capacity = v_event.capacity + 1 where id = v_event.id;
