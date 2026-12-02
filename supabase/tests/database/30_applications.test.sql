@@ -207,7 +207,8 @@ reset role;
 -- ---------------------------------------------------------------------
 set local request.jwt.claims to '{"sub": "aaaaaaaa-0000-4000-8000-000000000005", "role": "authenticated", "aal": "aal1"}';
 set local role authenticated;
-select is_empty($$select 1 from public.event_participants$$, 'X は、他人の申請を1件も読めない');
+select is_empty($$select 1 from public.event_participants where host_id <> 'aaaaaaaa-0000-4000-8000-000000000005'$$,
+  'X は、自分が主催していない募集の他人の申請を1件も読めない');
 select throws_ok($$select public.list_event_applicants('eeeeeeee-0000-4000-8000-000000000002')$$,
   'P0001', 'event_not_found', '主催者でない人は、応募者の一覧を読めない');
 reset role;
@@ -670,7 +671,8 @@ create policy zz_loose_event_participants on public.event_participants for selec
 
 set local request.jwt.claims to '{"sub": "aaaaaaaa-0000-4000-8000-000000000005", "role": "authenticated", "aal": "aal1"}';
 set local role authenticated;
-select isnt_empty($$select 1 from public.event_participants where user_id <> 'aaaaaaaa-0000-4000-8000-000000000005'$$,
+select isnt_empty($$select 1 from public.event_participants
+    where user_id <> 'aaaaaaaa-0000-4000-8000-000000000005' and host_id <> 'aaaaaaaa-0000-4000-8000-000000000005'$$,
   '緩いポリシーがあると、他人の申請が読める（試験が誤りを見つけられる）');
 reset role;
 
