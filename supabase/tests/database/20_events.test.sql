@@ -554,6 +554,7 @@ select throws_ok(
   $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000005', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   'P0001', 'event_not_found', '非表示の募集には写真を載せられない'
 );
+set local role authenticated;
 select results_eq(
   $$select jsonb_array_length(photos), photos -> 0 ->> 'id', (photos -> 2 ->> 'width')::integer
     from public.get_event('eeeeeeee-0000-4000-8000-000000000001')$$,

@@ -113,11 +113,11 @@ async function createEvent(token) {
   });
 }
 
-// Edge Function に送る（画面と同じ multipart/form-data）
+// Edge Function に送る（画面と同じ multipart/form-data）。consent: null で同意の項目を送らない
 async function send(token, { eventId, consent = 'true', photo, thumbnail, photoType = 'image/jpeg' }) {
   const form = new FormData();
   if (eventId !== undefined) form.set('event_id', eventId);
-  if (consent !== undefined) form.set('consent', consent);
+  if (consent !== null) form.set('consent', consent);
   if (photo) form.set('photo', new Blob([photo], { type: photoType }), 'photo.jpg');
   if (thumbnail) form.set('thumbnail', new Blob([thumbnail], { type: 'image/jpeg' }), 'thumb.jpg');
   const headers = { apikey: ANON };
@@ -217,7 +217,7 @@ async function main() {
   check(res.status === 404, 'ない募集には写真を足せない', res);
 
   // --- 確認：同意・ログイン・形式・大きさ ---
-  res = await send(host.token, { eventId, consent: undefined, photo: main1.bytes, thumbnail: thumb1.bytes });
+  res = await send(host.token, { eventId, consent: null, photo: main1.bytes, thumbnail: thumb1.bytes });
   check(res.status === 400 && res.body.error === 'photo_consent_required', '同意のチェックがないと断る', res);
   res = await send(host.token, { eventId, consent: 'false', photo: main1.bytes, thumbnail: thumb1.bytes });
   check(res.status === 400 && res.body.error === 'photo_consent_required', '同意が true でないと断る', res);
