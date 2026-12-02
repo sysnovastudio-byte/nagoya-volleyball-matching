@@ -467,6 +467,13 @@
     // },
   },
 
+  // Edge Functions（supabase/functions/）。JWT の確認は入口（ゲートウェイ）でも行い、関数の中でも Auth に問い合わせる
+  "functions": {
+    "upload-event-photo": {
+      "verify_jwt": true
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

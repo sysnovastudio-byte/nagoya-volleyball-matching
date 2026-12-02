@@ -2,7 +2,8 @@
 #
 # Actions の中の Docker で `supabase start` を動かし、supabase/migrations/ から作った新しい DB に
 # `supabase test db` で supabase/tests/ の試験を流す。
-# 続けて、Storage・Data API を通した確認（supabase/tests/storage/、docs/06 の12-1 の#6）を Node で動かす。
+# 続けて、Storage・Data API を通した確認（supabase/tests/storage/、docs/06 の12-1 の#6）と、
+# 写真を置く Edge Function の確認（supabase/tests/functions/。`supabase functions serve` で動かす）を Node で動かす。
 # 秘密の値は使わず、開発用・本番用のプロジェクトにはつながない。
 # 手動実行（workflow_dispatch）でも、選んだブランチで動かせる。
 name: DB の試験
@@ -48,6 +49,20 @@ jobs:
       - name: Storage・Data API の確認
         if: success() || failure()
         run: node supabase/tests/storage/event_photos.mjs
+      # JPEG のメタデータの切り取りの単体の試験（Edge Function の部品。Node 26 が .ts の型を消して読む）
+      - name: JPEG の切り取りの単体の試験
+        if: success() || failure()
+        run: node --test supabase/tests/functions/
+      # 写真を置く Edge Function（supabase/functions/upload-event-photo）を手元で動かして確かめる
+      - name: Edge Function を動かす
+        if: success() || failure()
+        run: nohup npx supabase functions serve > "$RUNNER_TEMP/functions-serve.log" 2>&1 &
+      - name: 写真の Edge Function の確認
+        if: success() || failure()
+        run: node supabase/tests/functions/upload_event_photo.mjs
+      - name: Edge Function の記録（失敗したとき）
+        if: failure()
+        run: cat "$RUNNER_TEMP/functions-serve.log" || true
       - name: 止める
         if: always()
         run: npx supabase stop --no-backup || true
