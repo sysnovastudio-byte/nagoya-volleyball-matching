@@ -11,7 +11,7 @@
 // - 中止・非表示の募集の写真は、見られない人には期限付きURLを作れず、直接も読めない
 // - 一覧は、見られる募集の写真の置き場所だけが見える（2026-12-02 の決定 A で受け入れた動き）
 // - バケットの形式（JPEG だけ）と容量（2MBまで）の制限
-// - Data API：未ログインは表を読めず、private の関数を呼べない
+// - Data API：未ログインは表を読めず、private の関数を呼べない。利用者は add_event_photo を直接呼べない
 //
 // 使い方：node supabase/tests/storage/event_photos.mjs（`supabase start` の後）
 
@@ -74,6 +74,10 @@ function sql(statement) {
   execFileSync('psql', [DB_URL, '-v', 'ON_ERROR_STOP=1', '-q', '-c', statement], { stdio: 'pipe' });
 }
 
+function sqlValue(statement) {
+  return execFileSync('psql', [DB_URL, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', statement], { encoding: 'utf8' }).trim();
+}
+
 // JPEG のファイルの先頭と終わりだけを持つ、小さな中身（Storage は中身を描画しない）
 function jpeg(size = 64) {
   const bytes = new Uint8Array(size);
@@ -130,10 +134,24 @@ async function createEvent(token, daysAhead) {
   });
 }
 
-// 写真の行を作り（主催者）、ファイルを置く（Edge Function の代わりに service_role で）
+// JWT の sub（利用者の ID）
+function subOf(token) {
+  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).sub;
+}
+
+// ファイルを置き、写真の行を作る（Edge Function の代わりに service_role で。add_event_photo はサーバー専用）
 async function addPhoto(hostToken, eventId) {
-  const [row] = await rpc('add_event_photo', hostToken, {
+  const photoId = crypto.randomUUID();
+  for (const path of [`${eventId}/${photoId}.jpg`, `${eventId}/${photoId}_thumb.jpg`]) {
+    const up = await call('POST', `/storage/v1/object/${BUCKET}/${path}`, SERVICE, jpeg(), {
+      'Content-Type': 'image/jpeg',
+    });
+    if (up.status !== 200) throw new Error(`service_role で置けない：${JSON.stringify(up.body)}`);
+  }
+  const [row] = await rpc('add_event_photo', SERVICE, {
+    p_host_id: subOf(hostToken),
     p_event_id: eventId,
+    p_photo_id: photoId,
     p_byte_size: 64,
     p_width: 100,
     p_height: 100,
@@ -142,12 +160,6 @@ async function addPhoto(hostToken, eventId) {
     p_thumbnail_height: 32,
     p_consent_confirmed: true,
   });
-  for (const path of [row.storage_path, row.thumbnail_path]) {
-    const up = await call('POST', `/storage/v1/object/${BUCKET}/${path}`, SERVICE, jpeg(), {
-      'Content-Type': 'image/jpeg',
-    });
-    if (up.status !== 200) throw new Error(`service_role で置けない：${JSON.stringify(up.body)}`);
-  }
   return row;
 }
 
@@ -304,6 +316,28 @@ async function main() {
   check(res.status >= 400, 'Storage の判定関数は Data API から呼べない', res);
   res = await call('POST', '/rest/v1/rpc/create_event', ANON, {});
   check(res.status >= 400, '未ログインは Data API で募集を作れない', res);
+  // add_event_photo はサーバー専用（Edge Function だけが service_role で呼ぶ）
+  const before = sqlValue(`select count(*) from public.event_photos where event_id = '${openEvent}'`);
+  const direct = {
+    p_host_id: subOf(host),
+    p_event_id: openEvent,
+    p_photo_id: crypto.randomUUID(),
+    p_byte_size: 64,
+    p_width: 100,
+    p_height: 100,
+    p_thumbnail_byte_size: 64,
+    p_thumbnail_width: 32,
+    p_thumbnail_height: 32,
+    p_consent_confirmed: true,
+  };
+  res = await call('POST', '/rest/v1/rpc/add_event_photo', host, direct);
+  check(res.status >= 400, '主催者は Data API で add_event_photo を直接呼べない', res);
+  res = await call('POST', '/rest/v1/rpc/add_event_photo', ANON, direct);
+  check(res.status >= 400, '未ログインは Data API で add_event_photo を呼べない', res);
+  check(
+    sqlValue(`select count(*) from public.event_photos where event_id = '${openEvent}'`) === before,
+    '直接呼んでも写真の記録は増えない',
+  );
 
   console.log(`1..${count}`);
   if (failures > 0) {

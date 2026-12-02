@@ -212,36 +212,49 @@ $$;
 revoke all on function private.is_active_user() from public, anon, authenticated, service_role;
 grant execute on function private.is_active_user() to authenticated;
 
--- 一般ユーザーの閲覧用。ログイン済み、active、role が user（06の6-3）。操作者の ID を返す
-create function private.require_user_read()
+-- 一般ユーザーの閲覧用の本体。ログイン済み、active、role が user（06の6-3）。ID を返す。
+-- p_uid は auth.uid()、またはサーバー専用の関数では Edge Function が検証済みの JWT から求めた ID（06の6-2）。
+-- 利用者から呼べる関数では、引数の ID を渡さない
+create function private.require_user_read_of(p_uid uuid)
   returns uuid
   language plpgsql
   stable
   security definer
   set search_path = ''
 as $$
-declare
-  v_uid uuid := auth.uid();
 begin
-  if v_uid is null then
+  if p_uid is null then
     raise exception using errcode = 'P0001', message = 'auth_required';
   end if;
   if not exists (
     select 1 from public.users as u
-    where u.id = v_uid and u.status = 'active' and u.role = 'user'
+    where u.id = p_uid and u.status = 'active' and u.role = 'user'
   ) then
     raise exception using errcode = 'P0001', message = 'not_allowed';
   end if;
-  return v_uid;
+  return p_uid;
 end;
+$$;
+
+revoke all on function private.require_user_read_of(uuid) from public, anon, authenticated, service_role;
+
+-- 一般ユーザーの閲覧用。操作者は auth.uid()
+create function private.require_user_read()
+  returns uuid
+  language sql
+  stable
+  security definer
+  set search_path = ''
+as $$
+  select private.require_user_read_of(auth.uid());
 $$;
 
 revoke all on function private.require_user_read() from public, anon, authenticated, service_role;
 
--- 書き込み用。require_user_read に加え、必要な版の規約等に同意している、profiles の行がある
+-- 書き込み用の本体。require_user_read_of に加え、必要な版の規約等に同意している、profiles の行がある
 -- （p_require_profile が false のときは profiles を求めない。save_profile 用）（06の6-3）。
 -- users の行ロックは、呼び出し元が5-0の順序で先に取る
-create function private.require_member(p_require_profile boolean default true)
+create function private.require_member_of(p_uid uuid, p_require_profile boolean)
   returns uuid
   language plpgsql
   stable
@@ -249,7 +262,7 @@ create function private.require_member(p_require_profile boolean default true)
   set search_path = ''
 as $$
 declare
-  v_uid uuid := private.require_user_read();
+  v_uid uuid := private.require_user_read_of(p_uid);
 begin
   if not private.has_current_agreements(v_uid) then
     raise exception using errcode = 'P0001', message = 'agreement_required';
@@ -261,6 +274,19 @@ begin
   end if;
   return v_uid;
 end;
+$$;
+
+revoke all on function private.require_member_of(uuid, boolean) from public, anon, authenticated, service_role;
+
+-- 書き込み用。操作者は auth.uid()
+create function private.require_member(p_require_profile boolean default true)
+  returns uuid
+  language sql
+  stable
+  security definer
+  set search_path = ''
+as $$
+  select private.require_member_of(auth.uid(), p_require_profile);
 $$;
 
 revoke all on function private.require_member(boolean) from public, anon, authenticated, service_role;

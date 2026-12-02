@@ -350,10 +350,39 @@ select throws_ok($$select public.cancel_event('eeeeeeee-0000-4000-8000-000000000
   'P0001', 'event_not_found', '他人の募集を中止できない');
 select throws_ok($$select public.hide_my_event('eeeeeeee-0000-4000-8000-000000000004')$$,
   'P0001', 'event_not_found', '他人の終わった募集を一覧から削除できない');
+-- 利用者は add_event_photo を直接呼べない（サーバー専用。Edge Function だけが service_role で呼ぶ）
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000001', 1000, 100, 100, 100, 10, 10, true)$$,
-  'P0001', 'event_not_found', '他人の募集に写真を載せられない'
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000002', 'eeeeeeee-0000-4000-8000-000000000007',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  '42501', null, '利用者は add_event_photo（入口）を直接呼べない'
 );
+select throws_ok(
+  $$select * from private.add_event_photo('aaaaaaaa-0000-4000-8000-000000000002', 'eeeeeeee-0000-4000-8000-000000000007',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  '42501', null, '利用者は add_event_photo（本体）を直接呼べない'
+);
+set local role service_role;
+select throws_ok(
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000002', 'eeeeeeee-0000-4000-8000-000000000001',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  'P0001', 'event_not_found', '他人の募集に写真を載せられない（Edge Function が JWT から求めた操作者で判定する）'
+);
+select throws_ok(
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000005', 'eeeeeeee-0000-4000-8000-000000000005',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  'P0001', 'not_allowed', '停止中の人は写真を載せられない'
+);
+select throws_ok(
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-0000000000ff', 'eeeeeeee-0000-4000-8000-000000000001',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  'P0001', 'not_allowed', '存在しない操作者では写真を載せられない'
+);
+select throws_ok(
+  $$select * from public.add_event_photo(null, 'eeeeeeee-0000-4000-8000-000000000001',
+    gen_random_uuid(), 1000, 100, 100, 100, 10, 10, true)$$,
+  'P0001', 'auth_required', '操作者なしでは写真を載せられない'
+);
+set local role authenticated;
 select throws_ok($$update public.events set title = '乗っ取り' where id = 'eeeeeeee-0000-4000-8000-000000000001'$$,
   '42501', null, '他人の募集を直接書き換えられない');
 select throws_ok($$delete from public.events where id = 'eeeeeeee-0000-4000-8000-000000000001'$$,
@@ -488,40 +517,41 @@ select set_eq(
 select is((select state from public.get_event('eeeeeeee-0000-4000-8000-000000000004')), 'ended',
   '一覧から削除しても、募集の詳細は変わらない');
 
--- 写真（add_event_photo）
+-- 写真（add_event_photo）。サーバー専用のため service_role で呼ぶ（操作者は H）
+set local role service_role;
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000001', 1000, 1600, 1200, 100, 320, 240, false)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, false)$$,
   'P0001', 'photo_consent_required', '同意の確認なしでは写真を載せられない'
 );
 select results_eq(
   $$select storage_path = 'eeeeeeee-0000-4000-8000-000000000001/' || photo_id || '.jpg',
            thumbnail_path = 'eeeeeeee-0000-4000-8000-000000000001/' || photo_id || '_thumb.jpg'
-    from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000001', 1000, 1600, 1200, 100, 320, 240, true)$$,
+    from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   $$values (true, true)$$,
   '主催者は開催前の募集に写真を載せられ、置き場所が返る'
 );
 select lives_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000001', 1000, 1200, 1600, 100, 240, 320, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', gen_random_uuid(), 1000, 1200, 1600, 100, 240, 320, true)$$,
   '3枚目も載せられる'
 );
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000001', 1000, 1600, 1200, 100, 320, 240, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   'P0001', 'photo_limit', '4枚目は断る'
 );
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000002', 1000, 2000, 1200, 100, 320, 240, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000002', gen_random_uuid(), 1000, 2000, 1200, 100, 320, 240, true)$$,
   'P0001', 'invalid_photo', '長い辺が1600px を超える写真は断る'
 );
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000008', 1000, 1600, 1200, 100, 320, 240, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000008', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   'P0001', 'photo_not_allowed', '開催開始後の募集には写真を載せられない'
 );
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000003', 1000, 1600, 1200, 100, 320, 240, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000003', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   'P0001', 'photo_not_allowed', '中止した募集には写真を載せられない'
 );
 select throws_ok(
-  $$select * from public.add_event_photo('eeeeeeee-0000-4000-8000-000000000005', 1000, 1600, 1200, 100, 320, 240, true)$$,
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000005', gen_random_uuid(), 1000, 1600, 1200, 100, 320, 240, true)$$,
   'P0001', 'event_not_found', '非表示の募集には写真を載せられない'
 );
 select results_eq(
@@ -530,6 +560,16 @@ select results_eq(
   $$values (3, 'ffffffff-0000-4000-8000-000000000001'::text, 1200)$$,
   'get_event は写真を3枚、並び順で返す'
 );
+set local role service_role;
+select throws_ok(
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000002', 'ffffffff-0000-4000-8000-000000000001', 1000, 1600, 1200, 100, 320, 240, true)$$,
+  'P0001', 'invalid_photo', '使われている写真の ID では載せられない'
+);
+select throws_ok(
+  $$select * from public.add_event_photo('aaaaaaaa-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000002', null, 1000, 1600, 1200, 100, 320, 240, true)$$,
+  'P0001', 'invalid_photo', '写真の ID なしでは載せられない'
+);
+set local role authenticated;
 
 -- 中止（cancel_event）
 select throws_ok($$select public.cancel_event('eeeeeeee-0000-4000-8000-000000000008')$$,
