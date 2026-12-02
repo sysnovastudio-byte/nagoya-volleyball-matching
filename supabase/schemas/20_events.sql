@@ -4,7 +4,7 @@
 --
 -- - 入口は public（SECURITY INVOKER）、処理本体と判定は private（SECURITY DEFINER）。docs/13 の2-4 の B
 -- - 未ログイン（anon）が使えるのは list_events・get_event と、写真の期限付きURLを作るときの
---   Storage のポリシーの判定（can_view_event_photo）だけ【2026-12-01 ユーザーの決定：期限付きURLは Storage のポリシーで作る】
+--   Storage のポリシーの判定（can_view_event_photo）だけ【2026-12-02 ユーザーの決定：期限付きURLは Storage のポリシーで作る】
 -- - 写真のファイルは Edge Function（別のPR）が service_role で置く。利用者には Storage の
 --   追加・上書き・削除のポリシーを作らない（06の7-1）
 -- - 通知（中止の通知など）は PR 7 で加える
@@ -166,7 +166,7 @@ grant execute on function private.can_read_event_location(uuid) to authenticated
 -- 写真のファイル（本体・小さい版）を見られるか（06の7-1。Storage の SELECT のポリシー）。
 -- 置き場所が event_photos の行と一致し、その募集の詳細を見られる人（5-12）だけ。
 -- 期限付きURLの作成・ファイルの一覧はどちらもこの判定を通るため、一覧で見えるのは、
--- get_event で返している写真の置き場所だけ【2026-12-01 ユーザーの決定：A】
+-- get_event で返している写真の置き場所だけ【2026-12-02 ユーザーの決定：A】
 create function private.can_view_event_photo(p_object_name text)
   returns boolean
   language sql

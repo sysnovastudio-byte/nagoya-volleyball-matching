@@ -138,7 +138,7 @@
     "file_size_limit": "50MiB",
 
     // 募集の写真（docs/06 の7-1、docs/13 の PR 0・3）【2026-11-30 ユーザーの決定】。非公開、JPEG だけ、2MBまで。
-    // 開発用プロジェクトへは `npx supabase seed buckets --linked` で作る
+    // 開発用プロジェクトへは `npx supabase seed buckets --remote` で作る
     "buckets": {
       "event-photos": {
         "public": false,
