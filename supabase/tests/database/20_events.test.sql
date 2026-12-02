@@ -1,6 +1,6 @@
 -- 募集（events・event_locations・event_photos）の RLS・権限・関数の試験（docs/13 の3-2・3-3、PR 3）
 -- 必ず試すこと：
---   住所は主催者だけが読める（承認された人の分は PR 4）／非表示・削除した募集は一覧に出ない／
+--   住所は主催者が読める（承認された人の分は 30_applications.test.sql）／非表示・削除した募集は一覧に出ない／
 --   他人の募集を変更・中止できない／作成の回数の上限／開催日時の決まり（未来・1年以内・24時間以内）／
 --   未ログインでも公開の項目だけ読める／他人の写真を消せない・見られない募集の写真を読めない／
 --   試験が誤りを見つけられる（わざと緩いポリシーを加えると、同じ問い合わせが他人の住所を返す）
@@ -107,11 +107,16 @@ update public.events set status = 'cancelled', cancelled_at = now() where id = '
 update public.events set hidden_at = now() where id = 'eeeeeeee-0000-4000-8000-000000000005';
 update public.events set hidden_by_host_at = now() where id = 'eeeeeeee-0000-4000-8000-000000000006';
 
-insert into public.event_participants (event_id, host_id, user_id, attempt_no, status, decided_at, retracted_at) values
-  ('eeeeeeee-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'approved', now(), null),
-  ('eeeeeeee-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending', null, null),
-  ('eeeeeeee-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'retracted', null, now()),
-  ('eeeeeeee-0000-4000-8000-000000000005', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending', null, null);
+-- 申請は pending でしか作れない（30_applications.sql のトリガー）ため、作ってから状態を変える
+insert into public.event_participants (event_id, host_id, user_id, attempt_no, status) values
+  ('eeeeeeee-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending'),
+  ('eeeeeeee-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending'),
+  ('eeeeeeee-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending'),
+  ('eeeeeeee-0000-4000-8000-000000000005', 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 1, 'pending');
+update public.event_participants set status = 'approved', decided_at = now()
+where event_id = 'eeeeeeee-0000-4000-8000-000000000002';
+update public.event_participants set status = 'retracted', retracted_at = now()
+where event_id = 'eeeeeeee-0000-4000-8000-000000000004';
 
 select pg_temp.photo('ffffffff-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 1::smallint);
 select pg_temp.photo('ffffffff-0000-4000-8000-000000000003', 'eeeeeeee-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 1::smallint);
@@ -405,7 +410,7 @@ reset role;
 
 
 -- ---------------------------------------------------------------------
--- P（H の募集に申請した人）：中止・終了・非表示の見え方。住所は PR 4 まで読めない
+-- P（H の募集に申請した人）：中止・終了・非表示の見え方。住所は承認された募集だけ（PR 4）
 -- ---------------------------------------------------------------------
 set local request.jwt.claims to '{"sub": "aaaaaaaa-0000-4000-8000-000000000003", "role": "authenticated", "aal": "aal1"}';
 set local role authenticated;
@@ -433,8 +438,9 @@ select set_eq(
            ('eeeeeeee-0000-4000-8000-000000000008')$$,
   '申請したことがある人は、中止・終了の募集も表から読める（非表示・申請していない終了は読めない）'
 );
-select is_empty($$select 1 from public.event_locations$$,
-  '承認済みでも、PR 3 の時点では住所を読めない（承認された人の分は PR 4）');
+select set_eq($$select event_id from public.event_locations$$,
+  $$values ('eeeeeeee-0000-4000-8000-000000000002'::uuid)$$,
+  '承認済みの参加者は、その募集の住所だけを読める（申請中・取り下げ・中止・非表示の募集は読めない。詳しくは 30_applications）');
 select ok(
   private.can_view_event_photo('eeeeeeee-0000-4000-8000-000000000003/ffffffff-0000-4000-8000-000000000003_thumb.jpg')
   and not private.can_view_event_photo('eeeeeeee-0000-4000-8000-000000000005/ffffffff-0000-4000-8000-000000000005.jpg'),

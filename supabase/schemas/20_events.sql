@@ -139,8 +139,10 @@ $$;
 revoke all on function private.has_applied_event(uuid) from public, anon, authenticated, service_role;
 grant execute on function private.has_applied_event(uuid) to authenticated;
 
--- 住所を読めるか（06の5-4）。主催者：利用中で、募集が非表示でない（終了・中止の後も読める）。
--- 承認された参加者の分は PR 4 で加える。管理者を含むほかの人は読めない
+-- 住所を読めるか（06の5-4）。
+-- 主催者：利用中で、募集が非表示でない（終了・中止の後も読める）。
+-- 参加者（PR 4）：利用中、**今** approved、募集が中止・非表示でない、今が ends_at 以前。
+-- 取り消し・キャンセルの後は読めない。管理者を含むほかの人は読めない
 create function private.can_read_event_location(p_event_id uuid)
   returns boolean
   language sql
@@ -155,6 +157,20 @@ as $$
     where e.id = p_event_id
       and e.host_id = (select auth.uid())
       and e.hidden_at is null
+      and u.status = 'active'
+      and u.role = 'user'
+  )
+  or exists (
+    select 1
+    from public.event_participants as ep
+    join public.events as e on e.id = ep.event_id
+    join public.users as u on u.id = ep.user_id
+    where ep.event_id = p_event_id
+      and ep.user_id = (select auth.uid())
+      and ep.status = 'approved'
+      and e.hidden_at is null
+      and e.status <> 'cancelled'
+      and now() <= e.ends_at
       and u.status = 'active'
       and u.role = 'user'
   );

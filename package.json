@@ -6,6 +6,7 @@
     "supabase": "supabase"
   },
   "devDependencies": {
+    "pg": "8.23.1",
     "supabase": "3.4.0"
   }
 }
