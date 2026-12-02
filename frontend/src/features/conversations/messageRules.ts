@@ -1,4 +1,4 @@
-import { textLength } from '../../lib/text';
+import { hasVisibleText, textLength } from '../../lib/text';
 import { RATE_LIMITS } from '../safety/rateLimits';
 
 /** メッセージの上限（docs/11の3-3、docs/06の4-8）。 */
@@ -16,7 +16,7 @@ export function sendableUntil(endsAt: string) {
 /** 本文の誤り。空白だけ・上限を超える場合。前後の空白は除いて数える。 */
 export function checkMessageBody(body: string): string | null {
   const trimmed = body.trim();
-  if (trimmed === '') return 'メッセージを入力してください。';
+  if (!hasVisibleText(trimmed)) return 'メッセージを入力してください。';
   const length = textLength(trimmed);
   if (length > MESSAGE_MAX_LENGTH) {
     return `${MESSAGE_MAX_LENGTH.toLocaleString('ja-JP')}文字以内で入力してください（今は${length.toLocaleString('ja-JP')}文字）。`;

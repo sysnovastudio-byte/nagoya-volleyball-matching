@@ -12,9 +12,10 @@
 --
 -- 共通の決まり（docs/06 の4章の冒頭）：
 --   - 空白のみの判定：空白（全角を含む）・制御文字・ゼロ幅文字・表示方向を変える文字の
---     ほかに、1文字以上あること。下の「空白のみ不可」の正規表現で判定する
---     03_common.sql を作るときに共通の IMMUTABLE な関数へ置き換え、画面の判定と同じ文字の
---     一覧にそろえる【2026-11-30 ユーザーの決定】
+--     ほかに、1文字以上あること。「空白のみ不可」の列は、03_common.sql の共通の IMMUTABLE な関数
+--     private.has_visible_text の CHECK（*_visible_check）で判定する。関数はこのファイルより後に
+--     読まれるため、その CHECK は 03_common.sql で表に加える。文字の一覧は画面
+--     （frontend/src/lib/text.ts）とそろえる【2026-11-30 ユーザーの決定】
 --   - 文字数：char_length（コードポイントの数）で数える。画面も同じ数え方（06の4章）【2026-11-30 ユーザーの決定】
 --   - 改行を認めるのは、説明・持ち物・自己紹介・集合場所・メッセージ・補足・対応の記録だけ【2026-11-30 ユーザーの決定】
 --   - 外部キーの削除時の動作は既定（NO ACTION）。未認証アカウントの削除（5-15）を作る PR 9 で
@@ -131,7 +132,6 @@ create table public.profiles (
   nickname text not null
     constraint profiles_nickname_check check (
       char_length(nickname) between 1 and 20
-      and nickname ~ '[^[:space:][:cntrl:]  ᠎ -‏ -  -⁯　﻿]'
       and nickname !~ '[\r\n]'
     ),
   -- 未経験者・初心者・経験者（4-2、4-19）
@@ -169,7 +169,6 @@ create table public.events (
   title text not null
     constraint events_title_check check (
       char_length(title) <= 50
-      and title ~ '[^[:space:][:cntrl:]  ᠎ -‏ -  -⁯　﻿]'
       and title !~ '[\r\n]'
     ),
   -- 開催日時（4-3）。1年以内は関数で検証する（DB-04）
@@ -287,7 +286,6 @@ create table public.event_locations (
   address text not null
     constraint event_locations_address_check check (
       char_length(address) <= 200
-      and address ~ '[^[:space:][:cntrl:]  ᠎ -‏ -  -⁯　﻿]'
       and address !~ '[\r\n]'
     ),
   -- 集合場所など。300文字まで。改行可（4-4）
@@ -504,7 +502,6 @@ create table public.messages (
   body text not null
     constraint messages_body_check check (
       char_length(body) <= 1000
-      and body ~ '[^[:space:][:cntrl:]  ᠎ -‏ -  -⁯　﻿]'
     ),
   -- 二重送信の防止（4-8）
   client_request_id uuid not null,

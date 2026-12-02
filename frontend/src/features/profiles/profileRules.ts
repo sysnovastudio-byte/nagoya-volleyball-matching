@@ -1,4 +1,4 @@
-import { textLength } from '../../lib/text';
+import { hasVisibleText, removeInvisibleChars, textLength } from '../../lib/text';
 import type { AgeGroup, ExperienceLevel, Gender, ProfileInput } from './types';
 
 /** 上限（docs/11の3-3）。 */
@@ -59,9 +59,12 @@ export const CONFUSING_NICKNAME_WORDS = {
   exact: ['admin', 'administrator', 'official', 'staff', 'support', 'moderator'],
 } as const;
 
-/** 比べるための形。全角・半角をそろえ（NFKC）、小文字にし、空白を除く（docs/06の11-1-3）。 */
+/**
+ * 比べるための形。全角・半角をそろえ（NFKC）、小文字にし、空白などの見えない文字を除く（docs/06の11-1-3）。
+ * DB の private.normalize_nickname と同じ手順にする。
+ */
 function normalizeNickname(nickname: string) {
-  return nickname.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+  return removeInvisibleChars(nickname.normalize('NFKC').toLowerCase());
 }
 
 /** 運営・管理者などと紛らわしいニックネームか（DB-21）。 */
@@ -104,7 +107,7 @@ export function validateProfileForm(values: ProfileFormValues): ProfileFormResul
   const nickname = values.nickname.trim();
   const bio = values.bio.trim();
 
-  if (nickname === '') errors.nickname = 'ニックネームを入力してください。';
+  if (!hasVisibleText(nickname)) errors.nickname = 'ニックネームを入力してください。';
   else if (textLength(nickname) > PROFILE_LIMITS.nicknameMax) {
     errors.nickname = `ニックネームは${PROFILE_LIMITS.nicknameMax}文字以内にしてください。`;
   } else if (isConfusingNickname(nickname)) {
