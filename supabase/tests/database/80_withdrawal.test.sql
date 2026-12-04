@@ -14,6 +14,8 @@ create extension if not exists pgtap with schema extensions;
 
 -- 今の時刻を、このトランザクションの初め（now()）に固定する。関数の private.clock_now() がこれを返す（docs/13 の3-4）
 select set_config('test.now', now()::text, true);
+-- 試験の部品（pg_temp の関数）を利用者のロールからも呼べるよう、このトランザクションの間だけ既定の権限を戻す（02_grants.sql）
+alter default privileges for role postgres grant execute on functions to public;
 
 select no_plan();
 
