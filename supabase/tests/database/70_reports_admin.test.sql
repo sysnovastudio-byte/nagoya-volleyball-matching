@@ -311,21 +311,17 @@ select throws_ok($$select public.submit_report('user', 'aaaaaaaa-0000-4000-8000-
   'P0001', 'not_allowed', '管理者は通報できない');
 reset role;
 
--- 1日10件まで。24時間より前の通報は数えない
-insert into private.reports (reporter_id, subject_user_id, reported_user_id, reason, status, snapshot, snapshot_version, handled_at)
-select pg_temp.uid(3), pg_temp.uid(1), pg_temp.uid(1), 'other', 'dismissed', '{}', 1, now()
-from generate_series(1, 10);
-select pg_temp.as_user(3);
-set local role authenticated;
-select throws_ok($$select public.submit_report('user', 'aaaaaaaa-0000-4000-8000-000000000001', 'other')$$,
-  'P0001', 'rate_limited', '24時間に10件を超えて通報できない');
-reset role;
-update private.reports set created_at = now() - interval '25 hours'
-where id = (select id from private.reports where reporter_id = pg_temp.uid(3) limit 1);
+-- 1日10件まで。24時間より前の通報は数えない（Q の過去の通報：直近24時間に9件、25時間前に1件。created_at は変えられないため作るときに決める）
+insert into private.reports (reporter_id, subject_user_id, reported_user_id, reason, status, snapshot, snapshot_version, handled_at, created_at)
+select pg_temp.uid(3), pg_temp.uid(1), pg_temp.uid(1), 'other', 'dismissed', '{}', 1, now(),
+  case when i = 1 then now() - interval '25 hours' else now() end
+from generate_series(1, 10) as g (i);
 select pg_temp.as_user(3);
 set local role authenticated;
 select lives_ok($$select public.submit_report('user', 'aaaaaaaa-0000-4000-8000-000000000001', 'other')$$,
-  '24時間より前の通報は数えない');
+  '24時間より前の通報は数えない（直近は10件目）');
+select throws_ok($$select public.submit_report('user', 'aaaaaaaa-0000-4000-8000-000000000002', 'other')$$,
+  'P0001', 'rate_limited', '24時間に10件を超えて通報できない');
 reset role;
 
 
