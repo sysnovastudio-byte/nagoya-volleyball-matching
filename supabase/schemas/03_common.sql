@@ -332,8 +332,8 @@ revoke all on function private.lock_rate_limit(text, uuid) from public, anon, au
 
 -- ---------------------------------------------------------------------
 -- 相手の事情（06の5-0・5-3、PR 5）。申請（30）と会話（40）で使う。
--- 相手が利用中の一般ユーザーなら true。
--- PR 6 で、ここに双方向のブロックの判定を加える（どちらかがブロックしていれば false）
+-- 相手が利用中の一般ユーザーで、どちらもブロックしていなければ true（PR 6）。
+-- blocks は本人しか読めないため、ここ（SECURITY DEFINER）で判定する。呼び出し元は users を先にロックする
 -- ---------------------------------------------------------------------
 create function private.is_counterpart_available(p_self uuid, p_other uuid)
   returns boolean
@@ -345,6 +345,11 @@ as $$
   select exists (
     select 1 from public.users as u
     where u.id = p_other and u.status = 'active' and u.role = 'user'
+  )
+  and not exists (
+    select 1 from public.blocks as b
+    where (b.blocker_id = p_self and b.blocked_id = p_other)
+       or (b.blocker_id = p_other and b.blocked_id = p_self)
   );
 $$;
 

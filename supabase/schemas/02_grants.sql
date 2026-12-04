@@ -119,3 +119,12 @@ grant select (
 grant select (
   id, seq, conversation_id, sender_id, body, created_at
 ) on table public.messages to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 6：feat/SAFE-04-blocks）
+-- ---------------------------------------------------------------------
+
+-- blocks：本人のブロックだけ（RLS。06の6-4）。相手のプロフィールで「ブロック中」と解除を示すため。
+-- 追加・解除は block_user・unblock_user だけ（直接の書き込みの権限を与えない）。未ログインには与えない
+grant select on table public.blocks to authenticated;
