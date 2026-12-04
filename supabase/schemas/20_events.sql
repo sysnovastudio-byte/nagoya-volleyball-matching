@@ -875,9 +875,9 @@ grant execute on function public.create_event(
 --   利用停止にともなう中止（PR 8）も同じ種類・同じ鍵
 -- hidden：承認待ち・承認済みの人と主催者へ event_hidden（event:<ID>:hidden:<措置の ID>）。
 --   終了・中止していた募集は主催者だけ（DB-24。開催中は終了に含めない）。中止を重ねて通知しない（14-3）。
---   管理者の非表示（PR 8）が、募集を更新する前に呼ぶ（更新の前の状態で受け取る人を決めるため）
+--   管理者の非表示（PR 8。措置の ID は moderation_actions.id）が、募集を更新する前に呼ぶ（更新の前の状態で受け取る人を決めるため）
 -- ---------------------------------------------------------------------
-create function private.notify_event(p_event_id uuid, p_kind text, p_action_id uuid)
+create function private.notify_event(p_event_id uuid, p_kind text, p_action_id bigint)
   returns void
   language plpgsql
   volatile
@@ -913,7 +913,7 @@ begin
 end;
 $$;
 
-revoke all on function private.notify_event(uuid, text, uuid) from public, anon, authenticated, service_role;
+revoke all on function private.notify_event(uuid, text, bigint) from public, anon, authenticated, service_role;
 
 
 -- ---------------------------------------------------------------------

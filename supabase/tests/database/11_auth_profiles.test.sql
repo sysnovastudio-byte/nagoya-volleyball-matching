@@ -50,6 +50,9 @@ insert into public.profiles (user_id, nickname, experience_level, bio, gender) v
   ('22222222-2222-4222-8222-222222222222', 'びー', 'experienced', 'Bの自己紹介', 'male'),
   ('55555555-5555-4555-8555-555555555555', 'いー', 'beginner', null, null);
 
+-- 管理者にできるのは、確認済みの多要素認証（TOTP）があるアカウントだけ（70_reports_admin.sql のトリガー）
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+values (gen_random_uuid(), '33333333-3333-4333-8333-333333333333', 'totp', 'verified', now(), now());
 update public.users set role = 'admin' where id = '33333333-3333-4333-8333-333333333333';
 update public.users set status = 'withdrawing', withdrawal_requested_at = now()
   where id = '44444444-4444-4444-8444-444444444444';
@@ -72,7 +75,7 @@ select ok(
   and not has_schema_privilege('service_role', 'private', 'CREATE'),
   'private に CREATE はない'
 );
--- PR 3 の募集・PR 4 の申請・PR 5 の会話・PR 6 のブロック・PR 7 の通知の関数を含む（06の6-1。並びの規則に左右されないよう、集合で比べる）
+-- PR 3 の募集・PR 4 の申請・PR 5 の会話・PR 6 のブロック・PR 7 の通知・PR 8 の通報・管理の関数を含む（06の6-1。並びの規則に左右されないよう、集合で比べる）
 select set_eq(
   $$select p.proname::text collate "default" from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$,
@@ -85,7 +88,10 @@ select set_eq(
            ('start_conversation'), ('send_message'), ('get_my_conversations'), ('mark_conversation_read'),
            ('is_conversation_party'), ('set_block'),
            ('get_my_notifications'), ('count_unread_notifications'), ('mark_notifications_read'),
-           ('delete_notification')$$,
+           ('delete_notification'),
+           ('submit_report'), ('admin_list_reports'), ('admin_get_report'), ('admin_get_reported_profile'),
+           ('admin_get_event'), ('admin_update_report_status'), ('admin_search_users'), ('admin_get_user'),
+           ('admin_suspend_user'), ('admin_unsuspend_user'), ('admin_hide_event')$$,
   'authenticated が実行できる private の関数は、処理本体と RLS・Storage の判定だけ'
 );
 select set_eq(
@@ -124,7 +130,11 @@ select set_eq(
            ('start_conversation', false), ('send_message', false), ('get_my_conversations', false),
            ('mark_conversation_read', false), ('block_user', false), ('unblock_user', false),
            ('get_my_notifications', false), ('count_unread_notifications', false),
-           ('mark_notifications_read', false), ('delete_notification', false)$$,
+           ('mark_notifications_read', false), ('delete_notification', false),
+           ('submit_report', false), ('admin_list_reports', false), ('admin_get_report', false),
+           ('admin_get_reported_profile', false), ('admin_get_event', false), ('admin_update_report_status', false),
+           ('admin_search_users', false), ('admin_get_user', false), ('admin_suspend_user', false),
+           ('admin_unsuspend_user', false), ('admin_hide_event', false)$$,
   'authenticated が実行できる public の関数は入口だけで、SECURITY INVOKER'
 );
 select ok(
