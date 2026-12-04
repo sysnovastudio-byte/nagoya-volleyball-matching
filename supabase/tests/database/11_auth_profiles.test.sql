@@ -180,6 +180,23 @@ select ok(
 
 
 -- ---------------------------------------------------------------------
+-- 他人のメールアドレスを取得できない（06の8-1）：アプリの表・関数の結果にメールの列がなく、
+-- 認証アカウントの表は利用者のロールでは読めない
+-- ---------------------------------------------------------------------
+select is(
+  (select count(*)::int from information_schema.columns
+    where table_schema in ('public', 'private') and column_name ilike '%mail%'),
+  0, 'アプリの表にメールアドレスの列がない');
+select is(
+  (select count(*)::int from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private') and exists (select 1 from unnest(p.proargnames) as a where a ilike '%mail%')),
+  0, '関数の引数・結果にメールアドレスの列がない');
+set local request.jwt.claims to '{"sub": "11111111-1111-4111-8111-111111111111", "role": "authenticated", "aal": "aal1"}';
+set local role authenticated;
+select throws_ok($$select email from auth.users$$, '42501', null, 'ログイン済みは認証アカウントの表を読めない');
+reset role;
+
+-- ---------------------------------------------------------------------
 -- 未ログイン（anon）
 -- ---------------------------------------------------------------------
 set local request.jwt.claims to '{"role": "anon"}';

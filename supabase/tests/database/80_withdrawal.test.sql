@@ -303,6 +303,17 @@ select is((select count(*)::int from public.list_orphan_photo_files(pg_temp.uid(
   '退会していない人を指定しても、ファイルは対象にならない');
 select throws_ok(format('select public.finalize_withdrawal(%L)', pg_temp.uid(7)), 'P0001', 'photo_files_remain',
   '写真のファイルが残っている間は、認証アカウントを消さない');
+-- 段階2の後に写真が届いた場合（06の8-5）：記録は作れず、届いたファイルも消す対象になる
+select throws_like(
+  format($f$select * from public.add_event_photo(%L, %L, gen_random_uuid(), 100, 100, 100, 10, 10, 10, true)$f$,
+    pg_temp.uid(7), pg_temp.eid(5)),
+  '%', '退会の手続きに入った主催者の写真の記録は作れない');
+reset role;
+insert into storage.objects (bucket_id, name, created_at)
+values ('event-photos', pg_temp.eid(5) || '/' || gen_random_uuid() || '.jpg', now());
+set local role service_role;
+select is((select count(*)::int from public.list_orphan_photo_files(pg_temp.uid(7))), 5,
+  '退会の手続きの後に届いたファイルも、置いた時刻によらず消す対象にする');
 reset role;
 
 set local storage.allow_delete_query = 'true';

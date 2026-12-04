@@ -10,6 +10,7 @@
 //   （本人の応募は not_allowed、停止された人の募集への応募は event_closed）
 // - 停止と承認：先に始まった承認は通り、停止がその参加をキャンセルして主催者へ1回通知する。
 //   停止の確定を待った承認は断る（停止された人の承認待ちは取り下げ済み、停止された主催者は not_allowed）
+// - 同じ人の同時の停止・解除：記録（措置）と状態が一致する
 // - どの操作でもデッドロック（40P01）が起きない
 //
 // 使い方：node supabase/tests/concurrency/reports_admin.mjs（`supabase start` の後）
@@ -398,6 +399,48 @@ try {
       app.status === "pending",
       "停止と承認：申請は承認されていない（募集は中止）",
       app,
+    );
+  }
+
+  // 4. 同じ人の同時の停止・解除（06の8-4）：記録と状態が一致する
+  const UNSUSPEND = "select public.admin_unsuspend_user($1, '同時の試験')";
+  const lastAction = (id) =>
+    one(
+      `select u.status,
+         (select a.action from private.moderation_actions as a
+          where a.target_user_id = u.id and a.action in ('suspend', 'unsuspend') order by a.id desc limit 1) as action,
+         (select count(*)::int from private.moderation_actions as a where a.target_user_id = u.id) as actions
+       from public.users as u where u.id = $1`,
+      [id],
+    );
+  {
+    // 4a. 同時の停止2つ：1つだけ通り、措置も1件
+    const target = await signup();
+    const r = await race(
+      { user: adm, aal: "aal2", sql: SUSPEND, params: [target] },
+      { user: adm, aal: "aal2", sql: SUSPEND, params: [target] },
+    );
+    const s = await lastAction(target);
+    check(
+      r.blocked && r.a.ok && !r.b.ok && s.status === "suspended" && s.action === "suspend" && s.actions === 1,
+      "同じ人の同時の停止：後の停止は確定を待って断られ、措置は1件",
+      { r, s },
+    );
+  }
+  {
+    // 4b. 解除と停止の同時実行：後の停止が確定を待ち、状態と最後の措置が一致する
+    const target = await signup();
+    const c = await session(adm, "aal2");
+    await finish(c, await call(c, SUSPEND, [target]));
+    const r = await race(
+      { user: adm, aal: "aal2", sql: UNSUSPEND, params: [target] },
+      { user: adm, aal: "aal2", sql: SUSPEND, params: [target] },
+    );
+    const s = await lastAction(target);
+    check(
+      r.blocked && r.a.ok && r.b.ok && s.status === "suspended" && s.action === "suspend" && s.actions === 3,
+      "同じ人の同時の解除と停止：停止が解除の確定を待ち、状態と最後の措置が一致する",
+      { r, s },
     );
   }
 
