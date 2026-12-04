@@ -415,3 +415,40 @@ as $$
 $$;
 
 revoke all on function private.create_notification(uuid, text, uuid, uuid, text) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
+-- 利用停止（70）・退会（80）で、開催開始前で中止・非表示でない募集への参加を取り消す（5-8 の段階1の3、5-9 の3）。
+-- 承認済みはキャンセル（主催者へ参加のキャンセルを通知。理由は示さない）、承認待ちは取り下げ（通知しない。Q-15）。
+-- 呼び出し元が users（対象）と、影響のある募集（ID 順）を先にロックする（5-0）
+-- ---------------------------------------------------------------------
+create function private.cancel_upcoming_participations(p_user_id uuid, p_now timestamptz)
+  returns void
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+as $$
+declare
+  v_row record;
+begin
+  for v_row in
+    select ep.id, ep.status
+    from public.event_participants as ep
+    join public.events as e on e.id = ep.event_id
+    where ep.user_id = p_user_id and ep.status in ('pending', 'approved')
+      and e.status = 'open' and e.hidden_at is null and p_now < e.starts_at
+    order by ep.id
+    for update of ep
+  loop
+    if v_row.status = 'approved' then
+      update public.event_participants set status = 'cancelled', cancelled_at = p_now where id = v_row.id;
+      perform private.notify_application(v_row.id, 'cancelled');
+    else
+      update public.event_participants set status = 'retracted', retracted_at = p_now where id = v_row.id;
+    end if;
+  end loop;
+end;
+$$;
+
+revoke all on function private.cancel_upcoming_participations(uuid, timestamptz) from public, anon, authenticated, service_role;

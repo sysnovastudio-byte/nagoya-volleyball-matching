@@ -65,7 +65,8 @@ create trigger users_role_change
 -- ---------------------------------------------------------------------
 -- 通報・措置の表のトリガー（4-10・4-12）
 -- 通報の状態：open → in_progress・dismissed、in_progress → resolved・dismissed だけ。
--- 終わった通報は戻せない（14-6）。対象・控え・補足は変えない（控えを消す処理は公開後に加える。14-6）
+-- 終わった通報は戻せない（14-6）。対象は変えない。控え・補足は、期限後の消去（redacted_at を設定する。
+-- 80_withdrawal.sql の purge_expired）のときだけ空にできる。消した日時は変えない（5-15）
 -- 措置の記録は追加だけ（更新・削除を断る。補足を消す処理は公開後。14-6）
 -- ---------------------------------------------------------------------
 create function private.check_report_change()
@@ -74,6 +75,12 @@ create function private.check_report_change()
   set search_path = ''
 as $$
 begin
+  if old.redacted_at is not null and new.redacted_at is distinct from old.redacted_at
+    or ((new.snapshot is distinct from old.snapshot or new.detail is distinct from old.detail)
+      and not (old.redacted_at is null and new.redacted_at is not null))
+  then
+    raise exception using errcode = 'P0001', message = 'immutable_column';
+  end if;
   if new.status is distinct from old.status and (old.status, new.status) not in (
     ('open', 'in_progress'), ('open', 'dismissed'),
     ('in_progress', 'resolved'), ('in_progress', 'dismissed')
@@ -94,7 +101,7 @@ create trigger reports_immutable
   before update on private.reports
   for each row execute function private.forbid_immutable_columns(
     'id', 'reporter_id', 'subject_user_id', 'reported_user_id', 'event_id', 'message_id',
-    'reason', 'detail', 'snapshot', 'snapshot_version', 'created_at'
+    'reason', 'snapshot_version', 'created_at'
   );
 
 create trigger reports_updated_at
@@ -742,22 +749,7 @@ begin
   values (v_admin, p_user_id, 'suspend', p_reason_code, p_reason_note, p_report_id);
   update public.users set status = 'suspended' where id = p_user_id;
 
-  for v_row in
-    select ep.id, ep.status
-    from public.event_participants as ep
-    join public.events as e on e.id = ep.event_id
-    where ep.user_id = p_user_id and ep.status in ('pending', 'approved')
-      and e.status = 'open' and e.hidden_at is null and v_now < e.starts_at
-    order by ep.id
-    for update of ep
-  loop
-    if v_row.status = 'approved' then
-      update public.event_participants set status = 'cancelled', cancelled_at = v_now where id = v_row.id;
-      perform private.notify_application(v_row.id, 'cancelled');
-    else
-      update public.event_participants set status = 'retracted', retracted_at = v_now where id = v_row.id;
-    end if;
-  end loop;
+  perform private.cancel_upcoming_participations(p_user_id, v_now);
 
   for v_row in
     select e.id

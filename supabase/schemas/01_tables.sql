@@ -591,7 +591,8 @@ alter table public.notifications enable row level security;
 
 -- ---------------------------------------------------------------------
 -- reports（06の4-10、14-1・14-6）
--- MVPでは redacted_at を作らず、控え（snapshot）を必須にする（14-1）
+-- 控え（snapshot）は、期限後に消す（redacted_at を設定する）まで必須（5-15）。
+-- 期限後の消去を PR 9 で作るため redacted_at を加えた【2026-12-04 ユーザーの指示：通報は対応の終了から1年】
 -- ---------------------------------------------------------------------
 create table private.reports (
   -- 主キー（4-10）
@@ -618,8 +619,8 @@ create table private.reports (
   status text not null
     constraint reports_status_check
       check (status in ('open', 'in_progress', 'resolved', 'dismissed')),
-  -- 通報時の対象の控え。DB側で作る。住所と画像は含めない。MVPでは必須（4-10、14-1）
-  snapshot jsonb not null,
+  -- 通報時の対象の控え。DB側で作る。住所と画像は含めない。消すまで必須（4-10、5-15）
+  snapshot jsonb,
   -- 控えの形式の版（4-10）
   snapshot_version smallint not null,
   -- 最後に対応した管理者。外部キー → users.id（4-10）【2026-11-30 ユーザーの決定】
@@ -629,6 +630,8 @@ create table private.reports (
   -- 対応の記録。500文字まで。改行可（4-10）【2026-11-30 ユーザーの決定】
   resolution_note text
     constraint reports_resolution_note_check check (char_length(resolution_note) <= 500),
+  -- 控え・補足・対応の記録を期限後に消した日時（5-15）。行は措置からの参照と件数のために残す
+  redacted_at timestamptz,
   -- 通報の日時。回数を数える列のため clock_timestamp()（14-2）
   created_at timestamptz not null default clock_timestamp(),
   updated_at timestamptz not null default now(),
@@ -640,7 +643,12 @@ create table private.reports (
     check (num_nonnulls(reported_user_id, event_id, message_id) = 1),
   -- resolved・dismissed のときだけ handled_at がある（4-10）
   constraint reports_handled_at_check
-    check ((status in ('resolved', 'dismissed')) = (handled_at is not null))
+    check ((status in ('resolved', 'dismissed')) = (handled_at is not null)),
+  -- 控えは消すまで必須。消したら控え・補足・対応の記録はすべて空で、対応が終わった通報だけ（5-15）
+  constraint reports_redacted_check check (
+    case when redacted_at is null then snapshot is not null
+      else snapshot is null and detail is null and resolution_note is null and handled_at is not null end
+  )
 );
 
 -- 同じ人・同じ対象で、対応が終わっていない通報は1件まで（4-10）
@@ -655,7 +663,8 @@ create index reports_status_created_idx on private.reports (status, created_at);
 create index reports_subject_created_idx on private.reports (subject_user_id, created_at);
 -- 通報の回数（14-2、14-8）
 create index reports_reporter_created_idx on private.reports (reporter_id, created_at);
--- handled_at（redacted_at が空の部分）は控えを消す処理のため、MVPでは作らない（14-6・14-8）
+-- 期限後の消去（6-6、5-15。PR 9）
+create index reports_handled_redact_idx on private.reports (handled_at) where redacted_at is null;
 
 alter table private.reports enable row level security;
 

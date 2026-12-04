@@ -1,7 +1,7 @@
-// 呼べるサイト（supabase/functions/upload-event-photo/cors.ts）の単体の試験
+// 呼べるサイト（supabase/functions/_shared/cors.ts）の単体の試験
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isAllowedOrigin, parseAllowedOrigins } from '../../functions/upload-event-photo/cors.ts';
+import { isAllowedOrigin, parseAllowedOrigins } from '../../functions/_shared/cors.ts';
 
 test('local：localhost とローカルネットワークのアドレスだけ', () => {
   const allowed = parseAllowedOrigins('local');

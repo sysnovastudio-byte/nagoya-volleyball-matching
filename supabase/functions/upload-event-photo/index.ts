@@ -15,7 +15,7 @@
 //
 // 秘密の値（service_role の鍵）は、Supabase が Edge Function に渡す環境変数だけから読む。画面には返さない。
 
-import { isAllowedOrigin, parseAllowedOrigins } from './cors.ts';
+import { isAllowedOrigin, parseAllowedOrigins } from '../_shared/cors.ts';
 import { stripJpegMetadata } from './jpeg.ts';
 
 const BUCKET = 'event-photos';
