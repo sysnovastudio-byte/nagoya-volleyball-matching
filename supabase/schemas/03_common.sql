@@ -354,3 +354,32 @@ as $$
 $$;
 
 revoke all on function private.is_counterpart_available(uuid, uuid) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
+-- 通知を作る（06の4-11・5-13、PR 7）。申請（30）と募集（20）の通知で使う。
+-- 業務処理と同じトランザクションで呼ぶ（処理が失敗すれば通知も残らない）。
+-- 同じ受け取る人・同じ鍵（dedupe_key）がすでにあれば何もしない（本人が削除した行も残るため、作り直さない）。
+-- 退会の手続き中・退会した人には作らない
+-- ---------------------------------------------------------------------
+create function private.create_notification(
+  p_user_id uuid,
+  p_type text,
+  p_event_id uuid,
+  p_participant_id uuid,
+  p_dedupe_key text
+)
+  returns void
+  language sql
+  volatile
+  security definer
+  set search_path = ''
+as $$
+  insert into public.notifications (user_id, type, event_id, participant_id, dedupe_key)
+  select p_user_id, p_type, p_event_id, p_participant_id, p_dedupe_key
+  from public.users as u
+  where u.id = p_user_id and u.status not in ('withdrawing', 'withdrawn')
+  on conflict on constraint notifications_dedupe_unique do nothing;
+$$;
+
+revoke all on function private.create_notification(uuid, text, uuid, uuid, text) from public, anon, authenticated, service_role;
