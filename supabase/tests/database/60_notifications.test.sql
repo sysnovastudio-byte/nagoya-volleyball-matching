@@ -217,7 +217,7 @@ reset role;
 select pg_temp.keep_app('eeeeeeee-0000-4000-8000-000000000001', 4);
 select pg_temp.as_user(1);
 set local role authenticated;
-select lives_ok($$select public.revoke_approval(current_setting('t.app')::uuid, '秘密の理由')$$,
+select lives_ok($$select public.revoke_approval(current_setting('t.app')::uuid, 'safety')$$,
   'H が X の承認を取り消す');
 reset role;
 select results_eq($$select * from pg_temp.notes(4)$$,
@@ -315,7 +315,8 @@ set local role authenticated;
 select lives_ok($$select public.approve_application(current_setting('t.app')::uuid)$$,
   'H が P を承認する');
 reset role;
-update public.users set status = 'withdrawing' where id = 'aaaaaaaa-0000-4000-8000-000000000006';
+update public.users set status = 'withdrawing', withdrawal_requested_at = now()
+where id = 'aaaaaaaa-0000-4000-8000-000000000006';
 
 select pg_temp.as_user(1);
 set local role authenticated;
