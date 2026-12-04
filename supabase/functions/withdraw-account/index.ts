@@ -67,15 +67,28 @@ async function userOf(req: Request): Promise<{ id: string; email: string } | nul
   return { id: user.id, email: user.email };
 }
 
-// パスワードが合うか。ログインで確かめ、得たトークンは使わずに捨てる（認証アカウントの削除でいっしょに消える）
+// パスワードが合うか。ログインで確かめ、そのログイン（セッション）はすぐに取り消す。
+// scope=local で、確かめのために作ったセッションだけを取り消す（画面のログインは残す）
 async function passwordMatches(email: string, password: string): Promise<boolean> {
   const res = await fetch(`${SERVICE.url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { apikey: SERVICE.key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  await res.body?.cancel();
-  return res.ok;
+  if (!res.ok) {
+    await res.body?.cancel();
+    return false;
+  }
+  const token = (await res.json().catch(() => null))?.access_token;
+  if (typeof token === 'string') {
+    const out = await fetch(`${SERVICE.url}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      headers: { apikey: SERVICE.key, Authorization: `Bearer ${token}` },
+    });
+    await out.body?.cancel();
+    if (!out.ok) console.error('確かめのログインを取り消せなかった', out.status);
+  }
+  return true;
 }
 
 async function handle(req: Request): Promise<Response> {

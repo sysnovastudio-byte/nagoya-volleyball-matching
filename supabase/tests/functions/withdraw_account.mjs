@@ -194,8 +194,16 @@ async function main() {
 
   const host = await signup('しゅさい');
   const ev = await createEvent(host.token);
+  const sessions = () => sql(`select count(*) from auth.sessions where user_id = '${host.id}'`);
+  const sessionsBefore = sessions();
   res = await withdraw(host.token, { password: PASSWORD });
   check(res.status === 409 && res.body.error === 'hosting_upcoming_events', '開催前の募集がある主催者は断る', res);
+  check(sessions() === sessionsBefore, 'パスワードの確認で作ったログインは、確認の直後に取り消す（セッションが増えない）', {
+    before: sessionsBefore,
+    after: sessions(),
+  });
+  const stillLoggedIn = await call('POST', '/rest/v1/rpc/has_hosted_events', host.token, {});
+  check(stillLoggedIn.status === 200, '画面のログインは取り消さない', stillLoggedIn);
 
   const s = await signup('ていし');
   sql(`update public.users set status = 'suspended' where id = '${s.id}'`);
