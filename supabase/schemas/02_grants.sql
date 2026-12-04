@@ -128,3 +128,14 @@ grant select (
 -- blocks：本人のブロックだけ（RLS。06の6-4）。相手のプロフィールで「ブロック中」と解除を示すため。
 -- 追加・解除は block_user・unblock_user だけ（直接の書き込みの権限を与えない）。未ログインには与えない
 grant select on table public.blocks to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 与える権限（PR 7：feat/NTF-01-notifications）
+-- ---------------------------------------------------------------------
+
+-- notifications：本人の通知だけ（RLS。06の6-4）。重複防止の鍵（dedupe_key）を除く列（06の6-1）。
+-- 作成は各業務処理、既読・削除は関数だけ（直接の書き込みの権限を与えない）。未ログインには与えない
+grant select (
+  id, user_id, type, event_id, participant_id, read_at, deleted_at, created_at
+) on table public.notifications to authenticated;

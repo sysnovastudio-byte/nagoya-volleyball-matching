@@ -7,7 +7,7 @@
 --   Storage のポリシーの判定（can_view_event_photo）だけ【2026-12-02 ユーザーの決定：期限付きURLは Storage のポリシーで作る】
 -- - 写真のファイルは Edge Function（別のPR）が service_role で置く。利用者には Storage の
 --   追加・上書き・削除のポリシーを作らない（06の7-1）
--- - 通知（中止の通知など）は PR 7 で加える
+-- - 中止・非表示の通知は private.notify_event（PR 7）。業務処理と同じトランザクションで作る
 -- =====================================================================
 
 
@@ -870,10 +870,57 @@ grant execute on function public.create_event(
 
 
 -- ---------------------------------------------------------------------
+-- 募集の通知（5-13、PR 7）。業務処理と同じトランザクションで、募集の行をロックした後に呼ぶ
+-- cancelled：承認待ち・承認済みの人へ event_cancelled（dedupe_key は event:<ID>:cancelled）。
+--   利用停止にともなう中止（PR 8）も同じ種類・同じ鍵
+-- hidden：承認待ち・承認済みの人と主催者へ event_hidden（event:<ID>:hidden:<措置の ID>）。
+--   終了・中止していた募集は主催者だけ（DB-24。開催中は終了に含めない）。中止を重ねて通知しない（14-3）。
+--   管理者の非表示（PR 8）が、募集を更新する前に呼ぶ（更新の前の状態で受け取る人を決めるため）
+-- ---------------------------------------------------------------------
+create function private.notify_event(p_event_id uuid, p_kind text, p_action_id uuid)
+  returns void
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+as $$
+declare
+  v_event public.events;
+  v_key text;
+  v_user uuid;
+begin
+  select * into strict v_event from public.events as e where e.id = p_event_id;
+  if p_kind = 'cancelled' then
+    v_key := 'event:' || v_event.id || ':cancelled';
+  elsif p_kind = 'hidden' and p_action_id is not null then
+    v_key := 'event:' || v_event.id || ':hidden:' || p_action_id;
+    perform private.create_notification(v_event.host_id, 'event_hidden', v_event.id, null, v_key);
+    if v_event.status = 'cancelled' or clock_timestamp() >= v_event.ends_at then
+      return;
+    end if;
+  else
+    raise exception using errcode = 'P0001', message = 'invalid_argument';
+  end if;
+
+  for v_user in
+    select distinct ep.user_id
+    from public.event_participants as ep
+    where ep.event_id = v_event.id and ep.status in ('pending', 'approved')
+    order by ep.user_id
+  loop
+    perform private.create_notification(v_user, 'event_' || p_kind, v_event.id, null, v_key);
+  end loop;
+end;
+$$;
+
+revoke all on function private.notify_event(uuid, text, uuid) from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
 -- cancel_event（06の6-5、14-3）：主催者。開催開始前だけ。戻せない（Q-16）
 -- ロック：users（自分、FOR SHARE）→ events（FOR NO KEY UPDATE）（5-0）。
 -- ない・主催者でない・非表示は、どれも event_not_found（他人の募集があるかを知らせない）
--- 申請の状態は変えない（5-12）。通知は PR 7
+-- 申請の状態は変えない（5-12）。承認待ち・承認済みの人に中止を通知する（5-13）
 -- ---------------------------------------------------------------------
 create function private.cancel_event(p_event_id uuid)
   returns void
@@ -909,6 +956,8 @@ begin
   update public.events
   set status = 'cancelled', cancelled_at = v_now
   where id = v_event.id;
+
+  perform private.notify_event(v_event.id, 'cancelled', null);
 end;
 $$;
 

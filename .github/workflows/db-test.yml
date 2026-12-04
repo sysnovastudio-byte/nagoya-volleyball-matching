@@ -62,6 +62,10 @@ jobs:
       - name: ブロックの同時の操作の試験
         if: success() || failure()
         run: node supabase/tests/concurrency/blocks.mjs
+      # 同じ出来事の通知が同時に起きても重複しない（PR 7）
+      - name: 通知の同時の操作の試験
+        if: success() || failure()
+        run: node supabase/tests/concurrency/notifications.mjs
       # JPEG のメタデータの切り取りの単体の試験（Edge Function の部品。Node 26 が .ts の型を消して読む）
       - name: JPEG の切り取りの単体の試験
         if: success() || failure()

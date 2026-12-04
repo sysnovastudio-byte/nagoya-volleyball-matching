@@ -10,7 +10,7 @@
 --   → events（FOR NO KEY UPDATE）→ event_participants（FOR UPDATE）。
 --   相手の ID は、変わらない列（event_participants の event_id・host_id・user_id）からロックの前に求める
 -- - 時刻はロックの後の clock_timestamp() で比べる（5-0）
--- - ブロック（PR 6）は申請だけを断り、承認は断らない（11の3-1）。通知（PR 7）は入れる場所だけ用意する
+-- - ブロック（PR 6）は申請だけを断り、承認は断らない（11の3-1）。通知（PR 7）は同じトランザクションで作る
 --   （private.assert_counterpart_available・private.notify_application）
 -- - 取り消しの理由（revoke_reason）は記録するが、参加者には見せない（表の SELECT の権限を与えず、関数も返さない）
 -- =====================================================================
@@ -37,9 +37,9 @@ $$;
 
 revoke all on function private.assert_counterpart_available(uuid, uuid) from public, anon, authenticated, service_role;
 
--- 申請の通知（5-13）。PR 7 で、通知の行を同じトランザクションで作る（dedupe_key は participant:<ID>:<種類>）。
+-- 申請の通知（5-13、PR 7）。業務処理と同じトランザクションで作る（dedupe_key は participant:<ID>:<種類>）。
 -- 種類：applied（主催者へ）・approved・rejected・revoked（申請者へ）・cancelled（主催者へ）。
--- 取り下げ（retracted）は通知しない（Q-15）。今は何もしない
+-- 取り下げ（retracted）は通知しない（Q-15）。取り消しの理由は通知に入れない
 create function private.notify_application(p_participant_id uuid, p_kind text)
   returns void
   language plpgsql
@@ -47,9 +47,23 @@ create function private.notify_application(p_participant_id uuid, p_kind text)
   security definer
   set search_path = ''
 as $$
+declare
+  v_app public.event_participants;
 begin
-  -- PR 7：notifications に追加する
-  null;
+  select * into strict v_app from public.event_participants as ep where ep.id = p_participant_id;
+  perform private.create_notification(
+    case when p_kind in ('applied', 'cancelled') then v_app.host_id else v_app.user_id end,
+    case p_kind
+      when 'applied' then 'application_received'
+      when 'cancelled' then 'participation_cancelled'
+      when 'revoked' then 'approval_revoked'
+      when 'approved' then 'application_approved'
+      when 'rejected' then 'application_rejected'
+    end,
+    v_app.event_id,
+    v_app.id,
+    'participant:' || v_app.id || ':' || p_kind
+  );
 end;
 $$;
 
