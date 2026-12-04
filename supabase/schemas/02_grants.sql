@@ -57,6 +57,26 @@ begin
 end
 $$;
 
+-- 既定の権限（06の6-1「既定の権限そのものも変更し」、PR 10）【2026-12-04 ユーザーの決定】。
+-- 移行を当てる postgres が後から作る表・連番・関数に、API のロールの権限が自動で付かないようにする。
+-- 与える権限は、これまでどおり各ファイルで明示する。
+-- スキーマごとの既定の権限は、全体の既定に足すことしかできないため、関数の PUBLIC の実行は全体の既定から取り消す。
+-- supabase_admin が作るもの（Supabase の部品）は対象外（postgres からは変えられない）
+alter default privileges for role postgres in schema public
+  revoke all on tables from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on functions from anon, authenticated, service_role;
+alter default privileges for role postgres in schema private
+  revoke all on tables from anon, authenticated, service_role;
+alter default privileges for role postgres in schema private
+  revoke all on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema private
+  revoke all on functions from anon, authenticated, service_role;
+alter default privileges for role postgres
+  revoke execute on functions from public;
+
 
 -- ---------------------------------------------------------------------
 -- 与える権限（PR 2：feat/AUTH-01-users-profiles）

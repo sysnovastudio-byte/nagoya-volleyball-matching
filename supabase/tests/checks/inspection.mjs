@@ -129,6 +129,7 @@ grant update (body) on table public.messages to authenticated;                  
 grant execute on function private.require_admin() to anon;                             -- function_anon_execute
 grant execute on function private.start_withdrawal_by_operator(uuid) to service_role;  -- function_operator_only
 grant create on schema private to authenticated;                                       -- private_schema_create
+alter default privileges for role postgres in schema public grant select on tables to anon;  -- default_privilege
 -- 検索の場所を固定しない SECURITY DEFINER（既定で PUBLIC が実行できる） → definer_search_path・function_public_execute
 create function private.zz_inspection_probe() returns integer language sql security definer as 'select 1';
 `;

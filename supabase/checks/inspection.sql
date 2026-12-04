@@ -166,6 +166,22 @@ where f.prosecdef and not coalesce('search_path=""' = any (f.proconfig), false)
   -- 「新しい表に RLS を自動でかける」の設定が作る関数（Supabase のもの。02_grants.sql）
   and f.fn <> 'public.rls_auto_enable'
 union all
+-- postgres が後から作るものに、API のロールの権限が自動で付かない（02_grants.sql の既定の権限）。
+-- 全体の既定の行がないときは、関数を PUBLIC が実行できる（PostgreSQL の初期値）
+select 'default_privilege', '* f PUBLIC'
+where not exists (
+  select 1 from pg_default_acl as d
+  where d.defaclrole = 'postgres'::regrole and d.defaclnamespace = 0 and d.defaclobjtype = 'f'
+)
+union all
+select 'default_privilege', d.defaclnamespace::regnamespace::text || ' ' || d.defaclobjtype::text || ' ' || coalesce(r.rolname, 'PUBLIC')
+from pg_default_acl as d
+cross join lateral aclexplode(d.defaclacl) as a
+left join pg_roles as r on r.oid = a.grantee
+where d.defaclrole = 'postgres'::regrole
+  and d.defaclnamespace in (0, 'public'::regnamespace, 'private'::regnamespace)
+  and (a.grantee = 0 or r.rolname in ('anon', 'authenticated', 'service_role'))
+union all
 select 'private_schema_create', r.rolname
 from pg_roles as r
 where r.rolname in ('anon', 'authenticated', 'service_role') and has_schema_privilege(r.rolname, 'private', 'CREATE')
