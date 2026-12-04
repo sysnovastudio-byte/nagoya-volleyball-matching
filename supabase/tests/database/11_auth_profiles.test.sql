@@ -50,6 +50,9 @@ insert into public.profiles (user_id, nickname, experience_level, bio, gender) v
   ('22222222-2222-4222-8222-222222222222', 'びー', 'experienced', 'Bの自己紹介', 'male'),
   ('55555555-5555-4555-8555-555555555555', 'いー', 'beginner', null, null);
 
+-- 管理者にできるのは、確認済みの多要素認証（TOTP）があるアカウントだけ（70_reports_admin.sql のトリガー）
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+values (gen_random_uuid(), '33333333-3333-4333-8333-333333333333', 'totp', 'verified', now(), now());
 update public.users set role = 'admin' where id = '33333333-3333-4333-8333-333333333333';
 update public.users set status = 'withdrawing', withdrawal_requested_at = now()
   where id = '44444444-4444-4444-8444-444444444444';

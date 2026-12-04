@@ -292,13 +292,44 @@ $$;
 revoke all on function private.require_member(boolean) from public, anon, authenticated, service_role;
 
 
+-- 管理者用（06の6-3、PR 8）。ログイン済み、active、role が admin、多要素認証済みのセッション（JWT の aal が aal2）。
+-- aal は Supabase Auth が署名した JWT の値（利用者は変えられない）。role・status は JWT に頼らず毎回 DB で確かめる
+create function private.require_admin()
+  returns uuid
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception using errcode = 'P0001', message = 'auth_required';
+  end if;
+  if not exists (
+    select 1 from public.users as u
+    where u.id = v_uid and u.status = 'active' and u.role = 'admin'
+  ) then
+    raise exception using errcode = 'P0001', message = 'not_allowed';
+  end if;
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then
+    raise exception using errcode = 'P0001', message = 'mfa_required';
+  end if;
+  return v_uid;
+end;
+$$;
+
+revoke all on function private.require_admin() from public, anon, authenticated, service_role;
+
+
 -- ---------------------------------------------------------------------
 -- 操作回数（06の5-10・14-2、PR 3）
 -- 上限の数値はここだけで管理する。行は消えない表を数える（14-2）。
 -- 「1日」は直近24時間（DB-05）。ロックを待った分ずれないよう clock_timestamp() で比べる
 -- ---------------------------------------------------------------------
 
--- 操作ごとの上限（1日あたり。send_message_* は名前の期間あたり）。PR 8 で通報を加える
+-- 操作ごとの上限（1日あたり。send_message_* は名前の期間あたり）
 create function private.rate_limit_of(p_action text)
   returns integer
   language sql
@@ -312,6 +343,7 @@ as $$
     when 'start_conversation' then 10
     when 'send_message_minute' then 10
     when 'send_message_hour' then 60
+    when 'submit_report' then 10
   end;
 $$;
 

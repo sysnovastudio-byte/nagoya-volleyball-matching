@@ -66,6 +66,10 @@ jobs:
       - name: 通知の同時の操作の試験
         if: success() || failure()
         run: node supabase/tests/concurrency/notifications.mjs
+      # 同じ募集の同時の非表示、停止と応募・承認の同時実行（PR 8）
+      - name: 通報・管理の同時の操作の試験
+        if: success() || failure()
+        run: node supabase/tests/concurrency/reports_admin.mjs
       # JPEG のメタデータの切り取りの単体の試験（Edge Function の部品。Node 26 が .ts の型を消して読む）
       - name: JPEG の切り取りの単体の試験
         if: success() || failure()

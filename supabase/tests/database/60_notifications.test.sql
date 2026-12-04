@@ -133,7 +133,7 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'private.create_notification(uuid, text, uuid, uuid, text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.notify_application(uuid, text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.notify_event(uuid, text, uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.notify_event(uuid, text, bigint)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.get_my_notifications(integer, integer)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.count_unread_notifications()', 'EXECUTE'),
   '通知を作る関数は外から実行できず、未ログインは通知の関数を実行できない'
@@ -350,14 +350,14 @@ update public.event_participants set status = 'approved', decided_at = now()
 where event_id = 'eeeeeeee-0000-4000-8000-000000000003';
 
 select lives_ok($$select private.notify_event('eeeeeeee-0000-4000-8000-000000000004', 'hidden',
-  '99999999-0000-4000-8000-000000000001')$$, '開催前の e04 の非表示を通知する');
+  1)$$, '開催前の e04 の非表示を通知する');
 select set_eq(
   $$select user_id from public.notifications where event_id = 'eeeeeeee-0000-4000-8000-000000000004' and type = 'event_hidden'$$,
   $$values ('aaaaaaaa-0000-4000-8000-000000000001'::uuid), ('aaaaaaaa-0000-4000-8000-000000000002'::uuid)$$,
   '開催前の非表示：主催者と承認待ちの P に届く'
 );
 select lives_ok($$select private.notify_event('eeeeeeee-0000-4000-8000-000000000003', 'hidden',
-  '99999999-0000-4000-8000-000000000002')$$, '終了した e03 の非表示を通知する');
+  2)$$, '終了した e03 の非表示を通知する');
 select set_eq(
   $$select user_id from public.notifications where event_id = 'eeeeeeee-0000-4000-8000-000000000003'$$,
   $$values ('aaaaaaaa-0000-4000-8000-000000000001'::uuid)$$,
