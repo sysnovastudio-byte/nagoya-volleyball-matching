@@ -327,14 +327,13 @@ insert into public.notifications (user_id, type, event_id, dedupe_key, created_a
   (pg_temp.uid(3), 'event_cancelled', pg_temp.eid(1), 'test:89', now() - interval '89 days');
 
 insert into private.reports (id, reporter_id, subject_user_id, reported_user_id, reason, detail, status, snapshot,
-  snapshot_version, handled_at, resolution_note) values
+  snapshot_version, handled_at, resolution_note, created_at) values
   ('dddddddd-0000-4000-8000-000000000001', pg_temp.uid(3), pg_temp.uid(1), pg_temp.uid(1), 'other', '補足', 'resolved',
-   '{"kind":"user"}', 1, now() - interval '366 days', '記録'),
+   '{"kind":"user"}', 1, now() - interval '366 days', '記録', now() - interval '400 days'),
   ('dddddddd-0000-4000-8000-000000000002', pg_temp.uid(4), pg_temp.uid(1), pg_temp.uid(1), 'other', '補足', 'dismissed',
-   '{"kind":"user"}', 1, now() - interval '364 days', '記録'),
+   '{"kind":"user"}', 1, now() - interval '364 days', '記録', now() - interval '400 days'),
   ('dddddddd-0000-4000-8000-000000000003', pg_temp.uid(10), pg_temp.uid(1), pg_temp.uid(1), 'other', '補足', 'open',
-   '{"kind":"user"}', 1, null, null);
-update private.reports set created_at = now() - interval '800 days' where id = 'dddddddd-0000-4000-8000-000000000003';
+   '{"kind":"user"}', 1, null, null, now() - interval '800 days');
 
 set local role service_role;
 select is(public.purge_expired(), '{"notifications": 1, "reports": 1, "hidden_event_photos": 1}'::jsonb,

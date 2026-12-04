@@ -103,16 +103,16 @@ select set_eq(
 select set_eq(
   $$select p.proname::text collate "default" from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'private' and has_function_privilege('service_role', p.oid, 'EXECUTE')$$,
-  $values ('add_event_photo'), ('request_withdrawal'), ('finalize_withdrawal'), ('list_stalled_withdrawals'),
-           ('list_orphan_photo_files'), ('purge_expired'), ('delete_unverified_users')$,
+  $$values ('add_event_photo'), ('request_withdrawal'), ('finalize_withdrawal'), ('list_stalled_withdrawals'),
+           ('list_orphan_photo_files'), ('purge_expired'), ('delete_unverified_users')$$,
   'service_role が実行できる private の関数は、サーバー専用の写真の記録・退会・保守（PR 9）の本体だけ'
 );
 select set_eq(
   $$select p.proname::text collate "default", p.prosecdef from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'EXECUTE')$$,
-  $values ('add_event_photo', false), ('request_withdrawal', false), ('finalize_withdrawal', false),
+  $$values ('add_event_photo', false), ('request_withdrawal', false), ('finalize_withdrawal', false),
            ('list_stalled_withdrawals', false), ('list_orphan_photo_files', false), ('purge_expired', false),
-           ('delete_unverified_users', false)$,
+           ('delete_unverified_users', false)$$,
   'service_role が実行できる public の関数は、サーバー専用の入口（写真の記録・退会・保守）だけで、SECURITY INVOKER'
 );
 select set_eq(
