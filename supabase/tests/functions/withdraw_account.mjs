@@ -206,7 +206,10 @@ async function main() {
   check(stillLoggedIn.status === 200, '画面のログインは取り消さない', stillLoggedIn);
 
   const s = await signup('ていし');
-  sql(`update public.users set status = 'suspended' where id = '${s.id}'`);
+  // 停止の措置も残す（点検の status_action_mismatch に掛からない、実際と同じ形。docs/13 の3-6）
+  sql(`update public.users set status = 'suspended' where id = '${s.id}';
+    insert into private.moderation_actions (admin_id, target_user_id, action, reason_code, reason_note)
+    values ('${host.id}', '${s.id}', 'suspend', 'other', '試験')`);
   res = await withdraw(s.token, { password: PASSWORD });
   check(res.status === 403 && res.body.error === 'not_allowed', '停止中の人は断る（問い合わせで受け付ける）', res);
 

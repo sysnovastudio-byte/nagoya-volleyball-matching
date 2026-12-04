@@ -10,6 +10,7 @@
 // - 退会と承認：先に始まった承認は通り、退会がその参加をキャンセルして主催者へ1回通知する。
 //   退会の確定を待った承認は断る（申請は取り下げ済み）
 // - 退会と送信：先に始まった本人の送信は通る。退会の確定を待った本人の送信は not_allowed、相手の送信は cannot_send
+// - 退会とプロフィールの保存：どちらの順でもプロフィールが残らない
 // - どの操作でもデッドロック（40P01）が起きない
 //
 // 使い方：node supabase/tests/concurrency/withdrawal.mjs（`supabase start` の後）
@@ -348,6 +349,37 @@ try {
       [conv],
     );
     check(n.n === 0, "退会と送信：メッセージは増えていない", n);
+  }
+
+  // 4. 退会とプロフィールの保存の同時実行（06の8-5）：どちらの順でもプロフィールが残らない
+  const SAVE = "select public.save_profile('同時の保存', 'beginner', null, null)";
+  const profiles = (id) =>
+    one("select count(*)::int as n from public.profiles where user_id = $1", [id]);
+  {
+    const target = await signup();
+    const r = await race(
+      { user: target, sql: SAVE, params: [] },
+      { user: SR, sql: WITHDRAW, params: [target] },
+    );
+    const n = await profiles(target);
+    check(
+      r.blocked && r.a.ok && r.b.ok && n.n === 0,
+      "退会とプロフィールの保存：先に始まった保存は通り、退会がその確定を待って消す",
+      { r, n },
+    );
+  }
+  {
+    const target = await signup();
+    const r = await race(
+      { user: SR, sql: WITHDRAW, params: [target] },
+      { user: target, sql: SAVE, params: [] },
+    );
+    const n = await profiles(target);
+    check(
+      r.blocked && r.a.ok && !r.b.ok && n.n === 0,
+      "退会とプロフィールの保存：退会の確定を待った保存は断り、プロフィールは残らない",
+      { r, n },
+    );
   }
 
   check(

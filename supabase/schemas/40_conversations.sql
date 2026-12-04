@@ -10,7 +10,7 @@
 --   回数の上限だけは rate_limited（相手の事情より先に判定するため、ブロックを推測させない。5-7）
 -- - ロックの順（5-0）：回数の勧告的ロック → users（両者、ID の小さい順、FOR SHARE）→ events（FOR SHARE）
 --   → conversations。相手の ID は、変わらない列からロックの前に求める
--- - 時刻はロックの後の clock_timestamp() で比べる（5-0）
+-- - 時刻はロックの後の private.clock_now() で比べる（5-0）
 -- - ブロック（PR 6）は private.is_counterpart_available（03_common.sql）で判定する。
 --   メッセージの通知は、通知の種類（docs/12 の SCR-012）にないため作らない
 -- - Realtime は使わない（M-07）
@@ -187,7 +187,7 @@ begin
     return v_id;
   end if;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if v_event.hidden_at is not null then
     raise exception using errcode = 'P0001', message = 'cannot_send';
   end if;
@@ -255,7 +255,7 @@ grant execute on function public.start_conversation(uuid, uuid) to authenticated
 -- send_message（06の5-7、5-6）：当事者。送信者は常に auth.uid()（引数で受け取らない）
 -- 1. 会話の当事者でなければ cannot_send。相手は会話の列から求める
 -- 2. 送信者の勧告的ロック → 同じ client_request_id があれば、回数に数えずにそれを返す
--- 3. users（両者、FOR SHARE）→ 共通の検証 → 送信できる期間（ロックの後の clock_timestamp()）
+-- 3. users（両者、FOR SHARE）→ 共通の検証 → 送信できる期間（ロックの後の private.clock_now()）
 -- 4. ロックの後に直近の送信数を数える（1分10通・1時間60通）→ rate_limited
 -- 5. 相手の事情（停止・退会・双方向のブロック）→ cannot_send
 -- 6. 会話の行をロックしてから追加し（seq と created_at の順を会話の中でそろえる）、last_message_at を更新する
@@ -308,7 +308,7 @@ begin
   perform private.require_member(true);
 
   select e.ends_at into v_ends_at from public.events as e where e.id = v_conv.event_id;
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if v_now > private.send_period_end(v_ends_at) then
     raise exception using errcode = 'P0001', message = 'cannot_send';
   end if;

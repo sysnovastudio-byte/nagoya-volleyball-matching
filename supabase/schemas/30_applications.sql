@@ -9,7 +9,7 @@
 -- - ロックの順（5-0）：回数の勧告的ロック → users（操作者と相手、ID の小さい順、FOR SHARE）
 --   → events（FOR NO KEY UPDATE）→ event_participants（FOR UPDATE）。
 --   相手の ID は、変わらない列（event_participants の event_id・host_id・user_id）からロックの前に求める
--- - 時刻はロックの後の clock_timestamp() で比べる（5-0）
+-- - 時刻はロックの後の private.clock_now() で比べる（5-0）
 -- - ブロック（PR 6）は申請だけを断り、承認は断らない（11の3-1）。通知（PR 7）は同じトランザクションで作る
 --   （private.assert_counterpart_available・private.notify_application）
 -- - 取り消しの理由（revoke_reason）は記録するが、参加者には見せない（表の SELECT の権限を与えず、関数も返さない）
@@ -224,7 +224,7 @@ begin
     raise exception using errcode = 'P0001', message = 'own_event';
   end if;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if v_event.status = 'cancelled' or v_now >= v_event.starts_at then
     raise exception using errcode = 'P0001', message = 'event_closed';
   end if;
@@ -259,7 +259,7 @@ begin
 
   begin
     insert into public.event_participants (event_id, host_id, user_id, attempt_no, status, applied_at)
-    values (v_event.id, v_event.host_id, v_uid, v_attempts + 1, 'pending', clock_timestamp())
+    values (v_event.id, v_event.host_id, v_uid, v_attempts + 1, 'pending', private.clock_now())
     returning id into v_id;
   exception
     when unique_violation then
@@ -292,7 +292,7 @@ grant execute on function public.apply_to_event(uuid) to authenticated;
 -- 主催者の操作の共通部分（承認・却下・承認の取り消し）
 -- 申請を見つけ、users（主催者と申請者）→ events → 申請の順にロックし、募集の状態を確かめる。
 -- ない・自分の募集でない・募集が非表示は、どれも application_not_found（他人の申請があるかを知らせない。DB-19）。
--- 中止・開始後は event_closed（ロックの後の clock_timestamp() で比べる）。ロックした申請の行を返す
+-- 中止・開始後は event_closed（ロックの後の private.clock_now() で比べる）。ロックした申請の行を返す
 -- ---------------------------------------------------------------------
 create function private.lock_application_as_host(p_participant_id uuid)
   returns public.event_participants
@@ -330,7 +330,7 @@ begin
     raise exception using errcode = 'P0001', message = 'application_not_found';
   end if;
 
-  if v_event.status = 'cancelled' or clock_timestamp() >= v_event.starts_at then
+  if v_event.status = 'cancelled' or private.clock_now() >= v_event.starts_at then
     raise exception using errcode = 'P0001', message = 'event_closed';
   end if;
 
@@ -369,7 +369,7 @@ declare
 begin
   v_app := private.lock_application_as_host(p_participant_id);
   select * into v_event from public.events as e where e.id = v_app.event_id;
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if v_app.status <> 'pending' then
     raise exception using errcode = 'P0001', message = 'invalid_status';
@@ -438,7 +438,7 @@ declare
   v_now timestamptz;
 begin
   v_app := private.lock_application_as_host(p_participant_id);
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if v_app.status <> 'pending' then
     raise exception using errcode = 'P0001', message = 'invalid_status';
@@ -485,7 +485,7 @@ declare
   v_now timestamptz;
 begin
   v_app := private.lock_application_as_host(p_participant_id);
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if v_app.status <> 'approved' then
     raise exception using errcode = 'P0001', message = 'invalid_status';
@@ -558,7 +558,7 @@ begin
   where e.id = v_ref.event_id
   for no key update;
 
-  if v_event.hidden_at is not null or v_event.status = 'cancelled' or clock_timestamp() >= v_event.starts_at then
+  if v_event.hidden_at is not null or v_event.status = 'cancelled' or private.clock_now() >= v_event.starts_at then
     raise exception using errcode = 'P0001', message = 'event_closed';
   end if;
 
@@ -588,7 +588,7 @@ declare
   v_now timestamptz;
 begin
   v_app := private.lock_application_as_applicant(p_participant_id);
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if v_app.status <> 'approved' then
     raise exception using errcode = 'P0001', message = 'invalid_status';
@@ -634,7 +634,7 @@ declare
   v_now timestamptz;
 begin
   v_app := private.lock_application_as_applicant(p_participant_id);
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if v_app.status <> 'pending' then
     raise exception using errcode = 'P0001', message = 'invalid_status';
@@ -691,7 +691,7 @@ begin
   end if;
 
   select * into v_event from public.events as e where e.id = v_app.event_id;
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if not (
     v_app.status in ('rejected', 'cancelled', 'retracted', 'revoked')
     or v_event.hidden_at is not null
@@ -772,7 +772,7 @@ begin
   end if;
 
   v_approved := private.approved_count(v_event.id);
-  v_open := v_event.status <> 'cancelled' and clock_timestamp() < v_event.starts_at;
+  v_open := v_event.status <> 'cancelled' and private.clock_now() < v_event.starts_at;
 
   return query
     with latest as (

@@ -736,7 +736,7 @@ grant execute on function public.has_hosted_events() to authenticated;
 -- 1. 回数の勧告的ロック → 2. users（自分、FOR SHARE）→ 共通の検証
 -- 3. 同じ client_request_id の募集があれば、回数に数えずにそのIDを返す（二重送信）
 -- 4. 直近24時間の作成が上限（5件）なら断る（中止しても減らない）
--- 5. 開始が未来で1年以内（ロックの後の clock_timestamp() で比べる）。24時間以内は CHECK
+-- 5. 開始が未来で1年以内（ロックの後の private.clock_now() で比べる）。24時間以内は CHECK
 -- 6. 募集と住所を同じトランザクションで作る。sport は volleyball に固定する【2026-11-30 ユーザーの決定】
 -- ---------------------------------------------------------------------
 create function private.create_event(
@@ -786,7 +786,7 @@ begin
     return v_id;
   end if;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
 
   if (
     select count(*) from public.events as e
@@ -895,7 +895,7 @@ begin
   elsif p_kind = 'hidden' and p_action_id is not null then
     v_key := 'event:' || v_event.id || ':hidden:' || p_action_id;
     perform private.create_notification(v_event.host_id, 'event_hidden', v_event.id, null, v_key);
-    if v_event.status = 'cancelled' or clock_timestamp() >= v_event.ends_at then
+    if v_event.status = 'cancelled' or private.clock_now() >= v_event.ends_at then
       return;
     end if;
   else
@@ -948,7 +948,7 @@ begin
     raise exception using errcode = 'P0001', message = 'event_not_found';
   end if;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if v_event.status = 'cancelled' or v_now >= v_event.starts_at then
     raise exception using errcode = 'P0001', message = 'not_cancellable';
   end if;
@@ -1003,7 +1003,7 @@ begin
     raise exception using errcode = 'P0001', message = 'event_not_found';
   end if;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   if not (v_event.hidden_at is not null or v_event.status = 'cancelled' or v_now > v_event.ends_at) then
     raise exception using errcode = 'P0001', message = 'not_hideable';
   end if;
@@ -1080,7 +1080,7 @@ begin
   if not found or v_event.hidden_at is not null then
     raise exception using errcode = 'P0001', message = 'event_not_found';
   end if;
-  if v_event.status = 'cancelled' or clock_timestamp() >= v_event.starts_at then
+  if v_event.status = 'cancelled' or private.clock_now() >= v_event.starts_at then
     raise exception using errcode = 'P0001', message = 'photo_not_allowed';
   end if;
   if p_consent_confirmed is not true then
@@ -1101,7 +1101,7 @@ begin
       p_photo_id, v_event.id, v_uid, v_count + 1,
       v_event.id::text || '/' || p_photo_id::text || '.jpg', p_byte_size, p_width, p_height,
       v_event.id::text || '/' || p_photo_id::text || '_thumb.jpg', p_thumbnail_byte_size, p_thumbnail_width,
-      p_thumbnail_height, clock_timestamp()
+      p_thumbnail_height, private.clock_now()
     );
   exception
     when check_violation or not_null_violation or numeric_value_out_of_range or unique_violation then

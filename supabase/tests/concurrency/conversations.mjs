@@ -10,6 +10,7 @@
 // - 会話の開始の上限（1日10件）の直前の同時の開始：上限を超えない
 // - 送信の上限（1分10通）の直前の同時の送信：上限を超えない
 // - 同じ client_request_id の同時の送信：メッセージは1通
+// - 両方の当事者の一斉の送信：会話の中で seq と created_at の順がそろう
 // - どの操作でもデッドロック（40P01）が起きない
 //
 // 使い方：node supabase/tests/concurrency/conversations.mjs（`supabase start` の後）
@@ -303,6 +304,33 @@ try {
       '同じ client_request_id の同時の送信は、どちらも同じメッセージを返す', r);
     const { rows } = await admin.query('select count(*)::int as n from public.messages where conversation_id = $1', [conv]);
     check(rows[0].n === 1, 'メッセージは1通', rows[0]);
+  }
+
+  // -------------------------------------------------------------------
+  // 6. 両方の当事者が一斉に送信しても、会話の中で seq と created_at の順がそろう（06の8-3）
+  // -------------------------------------------------------------------
+  {
+    const host2 = await signup();
+    const user = await signup();
+    const conv = await createConversation(await createEvent(host2, 5), user);
+    const senders = [host2, user, host2, user, host2, user, host2, user];
+    const clients = await Promise.all(senders.map((u) => session(u)));
+    const results = await Promise.all(
+      clients.map(async (client, i) => {
+        const result = await call(client, SEND, [conv, `P${i}`, randomUUID()]);
+        await finish(client, result);
+        return result;
+      }),
+    );
+    check(results.every((x) => x.ok), '一斉の送信はすべて通る', results);
+    const { rows } = await admin.query(
+      `select count(*)::int as n,
+         bool_and(prev is null or created_at >= prev) as ordered
+       from (select created_at, lag(created_at) over (order by seq) as prev
+             from public.messages where conversation_id = $1) as m`,
+      [conv],
+    );
+    check(rows[0].n === 8 && rows[0].ordered, '一斉の送信でも、seq の順と created_at の順がそろう', rows[0]);
   }
 
   check(!errorCodes.includes('40P01'), 'どの操作でもデッドロックは起きない', errorCodes);
