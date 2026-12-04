@@ -9,6 +9,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- 今の時刻を、このトランザクションの初め（now()）に固定する。関数の private.clock_now() がこれを返す（docs/13 の3-4）
+select set_config('test.now', now()::text, true);
+
 select no_plan();
 
 -- ---------------------------------------------------------------------
@@ -434,7 +437,12 @@ select throws_ok($$select public.send_message('cccccccc-0000-4000-8000-000000000
   'P0001', null, '管理者は送信できない');
 select is((select count(*) from public.messages where sender_id = 'aaaaaaaa-0000-4000-8000-000000000006'), 0::bigint,
   '管理者のメッセージはない');
+-- 管理者は控え以外のメッセージを取得できない（06の14-8）
+select is((select count(*) from public.messages), 0::bigint, '管理者は表から会話のメッセージを読めない');
+select is((select count(*) from public.conversations), 0::bigint, '管理者は表から会話を読めない');
+select throws_ok($$select * from public.get_my_conversations()$$, 'P0001', 'not_allowed', '管理者は会話の一覧も使えない');
 reset role;
+select ok((select count(*) from public.messages) > 0, '（前提）メッセージがある');
 
 
 -- ---------------------------------------------------------------------

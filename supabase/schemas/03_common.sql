@@ -11,6 +11,29 @@
 
 
 -- ---------------------------------------------------------------------
+-- 今の時刻（docs/13 の3-4、PR 10）【2026-12-02 ユーザーの決定：試験の中で今の時刻を固定できる形にする】
+-- 処理本体は clock_timestamp() の代わりにこれを使う（ロックの後の時刻で比べる。06の5-0）。
+-- 試験（pgTAP）は `select set_config('test.now', now()::text, true)` で、トランザクションの間だけ時刻を固定する。
+-- 固定は postgres で接続したときだけ効く（Data API・Edge Function は authenticator で接続するため、
+-- 利用者が値を入れても効かない）。外から実行させない
+-- ---------------------------------------------------------------------
+create function private.clock_now()
+  returns timestamptz
+  language sql
+  volatile
+  set search_path = ''
+as $$
+  select case
+    when session_user = 'postgres' and current_setting('test.now', true) <> ''
+      then current_setting('test.now', true)::timestamptz
+    else clock_timestamp()
+  end;
+$$;
+
+revoke all on function private.clock_now() from public, anon, authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------
 -- 空白のみの判定（06の4章の冒頭）【2026-11-30 ユーザーの決定】
 -- 見えない文字の一覧は、画面（frontend/src/lib/text.ts の INVISIBLE_CHARS）と同じにする。
 -- 変えるときは両方を直す。U+0000 は text に入らないため U+0001 から。

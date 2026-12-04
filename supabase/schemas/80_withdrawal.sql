@@ -51,14 +51,14 @@ begin
 
   if exists (
     select 1 from public.events as e
-    where e.host_id = p_user_id and e.status = 'open' and e.hidden_at is null and clock_timestamp() < e.starts_at
+    where e.host_id = p_user_id and e.status = 'open' and e.hidden_at is null and private.clock_now() < e.starts_at
   ) then
     raise exception using errcode = 'P0001', message = 'hosting_upcoming_events';
   end if;
 
   -- 参加・応募している開催前の募集を ID 順にロックする（5-0）
   perform 1 from public.events as e
-  where e.status = 'open' and e.hidden_at is null and clock_timestamp() < e.starts_at
+  where e.status = 'open' and e.hidden_at is null and private.clock_now() < e.starts_at
     and exists (
       select 1 from public.event_participants as ep
       where ep.event_id = e.id and ep.user_id = p_user_id and ep.status in ('pending', 'approved')
@@ -66,7 +66,7 @@ begin
   order by e.id
   for no key update;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   perform private.cancel_upcoming_participations(p_user_id, v_now);
 
   delete from public.profiles where user_id = p_user_id;
@@ -219,7 +219,7 @@ begin
   end if;
 
   delete from auth.users where id = p_user_id;
-  update public.users set status = 'withdrawn', withdrawn_at = clock_timestamp() where id = p_user_id;
+  update public.users set status = 'withdrawn', withdrawn_at = private.clock_now() where id = p_user_id;
 end;
 $$;
 

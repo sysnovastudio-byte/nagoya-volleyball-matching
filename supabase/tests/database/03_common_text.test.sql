@@ -47,6 +47,16 @@ select results_eq(
   'ニックネーム・タイトル・住所・メッセージに、見える文字の CHECK がある'
 );
 
+-- 今の時刻（private.clock_now。docs/13 の3-4、PR 10）
+select ok(private.clock_now() >= now(), '固定しなければ、実際の時刻（clock_timestamp）を返す');
+select set_config('test.now', '2030-01-02 03:04:05+09', true);
+select is(private.clock_now(), '2030-01-02 03:04:05+09'::timestamptz, '試験では test.now の時刻に固定できる');
+set local role authenticated;
+select throws_ok($$select private.clock_now()$$, '42501', null, '利用者のロールは実行できない');
+reset role;
+select set_config('test.now', '', true);
+select ok(private.clock_now() >= now(), '空にすると実際の時刻に戻る');
+
 select * from finish();
 
 rollback;

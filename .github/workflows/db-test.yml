@@ -89,6 +89,10 @@ jobs:
       - name: 退会・保守の Edge Function の確認
         if: success() || failure()
         run: node supabase/tests/functions/withdraw_account.mjs
+      # 点検用の問い合わせ（supabase/checks/inspection.sql。docs/06 の12章、PR 10）。ほかの試験が残した行も含めて点検する
+      - name: 点検用の問い合わせの試験
+        if: success() || failure()
+        run: node supabase/tests/checks/inspection.mjs
       - name: Edge Function の記録（失敗したとき）
         if: failure()
         run: cat "$RUNNER_TEMP/functions-serve.log" || true

@@ -185,7 +185,7 @@ begin
 
   if (
     select count(*) from private.reports as r
-    where r.reporter_id = v_uid and r.created_at > clock_timestamp() - interval '24 hours'
+    where r.reporter_id = v_uid and r.created_at > private.clock_now() - interval '24 hours'
   ) >= private.rate_limit_of('submit_report') then
     raise exception using errcode = 'P0001', message = 'rate_limited';
   end if;
@@ -284,9 +284,9 @@ as $$
     'description', e.description,
     'host_nickname', p.nickname,
     'state', private.event_state(
-      e.status, e.hidden_at, e.starts_at, e.ends_at, e.capacity, private.approved_count(e.id), clock_timestamp()
+      e.status, e.hidden_at, e.starts_at, e.ends_at, e.capacity, private.approved_count(e.id), private.clock_now()
     ),
-    'cancels_on_hide', e.hidden_at is null and e.status = 'open' and clock_timestamp() < e.starts_at
+    'cancels_on_hide', e.hidden_at is null and e.status = 'open' and private.clock_now() < e.starts_at
   )
   from public.events as e
   left join public.profiles as p on p.user_id = e.host_id
@@ -560,7 +560,7 @@ begin
   update private.reports
   set status = p_status,
     handled_by = v_admin,
-    handled_at = case when p_status in ('resolved', 'dismissed') then clock_timestamp() end,
+    handled_at = case when p_status in ('resolved', 'dismissed') then private.clock_now() end,
     resolution_note = coalesce(p_note, resolution_note)
   where id = v_report.id;
 end;
@@ -662,7 +662,7 @@ begin
         where ma.target_user_id = u.id
       ), '[]'::jsonb),
       'suspension_impact', case when u.status = 'active'
-        then private.suspension_impact(u.id, clock_timestamp()) end
+        then private.suspension_impact(u.id, private.clock_now()) end
     )
     from public.users as u
     left join public.profiles as p on p.user_id = u.id
@@ -734,7 +734,7 @@ begin
 
   -- 影響のある募集（主催する募集と、参加・申請している募集）を ID 順にロックする
   perform 1 from public.events as e
-  where e.status = 'open' and e.hidden_at is null and clock_timestamp() < e.starts_at
+  where e.status = 'open' and e.hidden_at is null and private.clock_now() < e.starts_at
     and (e.host_id = p_user_id or exists (
       select 1 from public.event_participants as ep
       where ep.event_id = e.id and ep.user_id = p_user_id and ep.status in ('pending', 'approved')
@@ -742,7 +742,7 @@ begin
   order by e.id
   for no key update;
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   v_impact := private.suspension_impact(p_user_id, v_now);
 
   insert into private.moderation_actions (admin_id, target_user_id, action, reason_code, reason_note, report_id)
@@ -884,7 +884,7 @@ begin
 
   perform private.notify_event(v_event.id, 'hidden', v_action);
 
-  v_now := clock_timestamp();
+  v_now := private.clock_now();
   update public.events
   set hidden_at = v_now,
     status = case when status = 'open' and v_now < starts_at then 'cancelled' else status end,
