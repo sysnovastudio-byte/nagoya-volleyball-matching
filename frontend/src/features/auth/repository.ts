@@ -1,4 +1,6 @@
 import { lazyDev } from '../../lib/lazyDev';
+import { supabase } from '../../lib/supabase';
+import { createSupabaseAuthRepository } from './supabaseAuthRepository';
 import type { AuthRepository } from './types';
 
 /** 認証の仕組みに接続していない。画面は、通信の失敗と分けて案内する。 */
@@ -12,7 +14,7 @@ export class AuthNotConnectedError extends Error {
 const notConnected = () => Promise.reject(new AuthNotConnectedError());
 
 /**
- * まだ接続していない場合の実装。本番用のビルドでは、今はこれを使う。
+ * Supabase の URL とキーがない場合の実装。
  * 誰もログインしていないものとして扱い、ログイン・登録・認証・再設定は「接続していません」の失敗にする。
  */
 export const notConnectedAuthRepository: AuthRepository = {
@@ -29,9 +31,13 @@ export const notConnectedAuthRepository: AuthRepository = {
   signOut: notConnected,
 };
 
-/** 開発時だけ、開発用の帯で切り替えるログイン状態を読み込む（events/repository.ts と同じ方法）。 */
+/**
+ * 開発時に VITE_USE_DEV_DATA=true のときだけ、開発用の帯で切り替えるログイン状態を読み込む。
+ * それ以外は Supabase Auth（URL とキーがなければ「接続していない」実装）。
+ */
 function createRepository(): AuthRepository {
-  if (import.meta.env.DEV) {
+  // 本番用のビルドで読み込みごと消えるよう、条件はこの場に直接書く（別のファイルの定数にすると残る）
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_DEV_DATA === 'true') {
     const repository = lazyDev(
       async () => (await import('../../dev/devRepositories')).devAuthRepository,
     );
@@ -59,7 +65,7 @@ function createRepository(): AuthRepository {
       signOut: async () => (await repository()).signOut(),
     };
   }
-  return notConnectedAuthRepository;
+  return supabase ? createSupabaseAuthRepository(supabase) : notConnectedAuthRepository;
 }
 
 export const authRepository = createRepository();

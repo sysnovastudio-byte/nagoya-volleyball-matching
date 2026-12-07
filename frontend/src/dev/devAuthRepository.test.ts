@@ -48,7 +48,7 @@ describe('開発用のログイン・登録・認証', () => {
     birthdate: '2000-06-15',
     agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
       document,
-      version: '2000-01-01',
+      version: '2026-12-01',
     })),
   };
 
@@ -81,9 +81,9 @@ describe('開発用のログイン・登録・認証', () => {
       profile: null,
     });
     expect(db.agreements.map(({ document, version }) => [document, version])).toEqual([
-      ['terms', '2000-01-01'],
-      ['privacy', '2000-01-01'],
-      ['message_review', '2000-01-01'],
+      ['terms', '2026-12-01'],
+      ['privacy', '2026-12-01'],
+      ['message_review', '2026-12-01'],
     ]);
     expect(JSON.stringify(db)).not.toContain('test@example.com');
     expect(JSON.stringify(db)).not.toContain('abcdefghij');
@@ -158,7 +158,7 @@ describe('2回目の新規登録', () => {
       birthdate: '2000-06-15',
       agreements: (['terms', 'privacy', 'message_review'] as const).map((document) => ({
         document,
-        version: '2000-01-01',
+        version: '2026-12-01',
       })),
     };
 

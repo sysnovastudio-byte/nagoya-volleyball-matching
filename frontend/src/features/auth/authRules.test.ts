@@ -85,12 +85,12 @@ describe('新規登録の入力', () => {
 
   it('同意は文書ごとに、版を付けて記録する', () => {
     expect(agreedDocuments({ termsAndPrivacy: true, messageReview: true })).toEqual([
-      { document: 'terms', version: '2000-01-01' },
-      { document: 'privacy', version: '2000-01-01' },
-      { document: 'message_review', version: '2000-01-01' },
+      { document: 'terms', version: '2026-12-01' },
+      { document: 'privacy', version: '2026-12-01' },
+      { document: 'message_review', version: '2026-12-01' },
     ]);
     expect(agreedDocuments({ termsAndPrivacy: false, messageReview: true })).toEqual([
-      { document: 'message_review', version: '2000-01-01' },
+      { document: 'message_review', version: '2026-12-01' },
     ]);
   });
 

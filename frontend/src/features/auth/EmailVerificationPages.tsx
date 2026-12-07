@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useCooldown } from '../../app/useCooldown';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS } from '../../components/ui/FormField';
 import { AuthLayout, DevEmailLinks, FormError } from './AuthLayout';
 import { emailError } from './authRules';
 import { profileEditPath } from './loginRedirect';
+import { readEmailLink } from './emailLink';
 import { AuthNotConnectedError } from './repository';
 import { useAuthRepository } from './repositoryContext';
 import type { VerifyEmailResult } from './types';
@@ -211,7 +212,7 @@ type ConfirmState =
  */
 export function ConfirmEmailPage() {
   const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') ?? '';
+  const { value: token, expired } = readEmailLink(searchParams, useLocation().hash);
   const repository = useAuthRepository();
   const [state, setState] = useState<{ key: string; value: ConfirmState } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -239,7 +240,7 @@ export function ConfirmEmailPage() {
 
   const current: ConfirmState =
     token === ''
-      ? { status: 'done', result: { status: 'rejected', reason: 'invalid' } }
+      ? { status: 'done', result: { status: 'rejected', reason: expired ? 'expired' : 'invalid' } }
       : state?.key === key
         ? state.value
         : { status: 'checking' };
