@@ -1,18 +1,21 @@
 import { lazyDev } from '../../lib/lazyDev';
+import { supabase } from '../../lib/supabase';
+import { createSupabaseProfileRepository } from './supabaseProfileRepository';
 import type { ProfileRepository } from './types';
 
 const notConnected = () => Promise.reject(new Error('データの取得先に接続していません。'));
 
-/** まだ接続していない場合の実装。本番用のビルドでは、今はこれを使う。 */
+/** Supabase の URL とキーがない場合の実装。 */
 const notConnectedRepository: ProfileRepository = {
   getProfiles: notConnected,
   getMyProfile: notConnected,
   saveProfile: notConnected,
 };
 
-/** 開発時だけ、ダミーデータの実装を動的に読み込む（events/repository.ts と同じ方法）。 */
+/** 開発時に VITE_USE_DEV_DATA=true のときだけ、ダミーデータの実装を読み込む。それ以外は Supabase。 */
 function createRepository(): ProfileRepository {
-  if (import.meta.env.DEV) {
+  // 本番用のビルドで読み込みごと消えるよう、条件はこの場に直接書く（別のファイルの定数にすると残る）
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_DEV_DATA === 'true') {
     const repository = lazyDev(
       async () => (await import('../../dev/devRepositories')).devProfileRepository,
     );
@@ -22,7 +25,7 @@ function createRepository(): ProfileRepository {
       saveProfile: async (input) => (await repository()).saveProfile(input),
     };
   }
-  return notConnectedRepository;
+  return supabase ? createSupabaseProfileRepository(supabase) : notConnectedRepository;
 }
 
 export const profileRepository = createRepository();
