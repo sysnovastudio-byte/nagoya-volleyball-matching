@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS, RequiredMark } from '../../components/ui/FormField';
 import type { EventDetailLocationState } from './EventDetailPage';
+import { PhotoUploadError } from './photoUploadError';
 import {
   COPY_FROM_PARAM,
   EMPTY_EVENT_FORM,
@@ -307,16 +308,24 @@ function CreateEventForm() {
     setSubmitting(true);
     try {
       const created = await repository.createEvent(input);
-      if (created.status === 'created') {
-        const state: EventDetailLocationState = { justCreated: true };
+      if (created.status === 'created' || created.status === 'photoRejected') {
+        const state: EventDetailLocationState = {
+          justCreated: true,
+          // 写真だけ断られた場合は、募集詳細で理由を示す（やり直しても通らないため、入力には戻さない）
+          photoRejection: created.status === 'photoRejected' ? created.reason : undefined,
+        };
         createdRef.current = true;
         // 戻る操作で、送信済みの入力画面に戻らないようにする
         await navigate(`/events/${created.eventId}`, { replace: true, state });
         return;
       }
       setSubmitError(REJECTION_MESSAGES[created.reason]);
-    } catch {
-      setSubmitError('公開できませんでした。通信の状態を確認して、もう一度お試しください。');
+    } catch (error) {
+      setSubmitError(
+        error instanceof PhotoUploadError
+          ? '募集は公開しましたが、写真の保存の途中で通信に失敗しました。通信の状態を確認して、もう一度「公開する」を押すと、残りの写真を保存します。'
+          : '公開できませんでした。通信の状態を確認して、もう一度お試しください。',
+      );
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

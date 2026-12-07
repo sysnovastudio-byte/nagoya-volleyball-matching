@@ -1,6 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_FILTER } from './eventFilter';
+import { PhotoUploadError } from './photoUploadError';
 import { createSupabaseEventRepository } from './supabaseEventRepository';
 import type { CreateEventInput } from './types';
 
@@ -22,6 +23,8 @@ function fakeClient(rpc: Rpc, { signedIn = true, invoke = vi.fn() } = {}) {
     },
     storage: {
       from: () => ({
+        createSignedUrl: (path: string) =>
+          Promise.resolve({ data: { signedUrl: `resigned:${path}` }, error: null }),
         createSignedUrls: (paths: string[]) =>
           Promise.resolve({
             data: paths.map((path) => ({ path, signedUrl: `signed:${path}`, error: null })),
@@ -246,5 +249,49 @@ describe('createSupabaseEventRepository', () => {
     await expect(repository.getMyEvents()).resolves.toEqual([]);
     await expect(repository.hasHostedEvents()).resolves.toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  /** Edge Function の失敗の応答（supabase-js は応答を context に入れる）。 */
+  const functionError = (status: number, error: string) =>
+    new FunctionsHttpError(new Response(JSON.stringify({ error }), { status }));
+  const created: Rpc = (name) =>
+    name === 'create_event' ? { data: 'e1' } : { data: [{ ...row('e1'), photos: [] }] };
+
+  it.each([
+    [409, 'photo_not_allowed', 'notAllowed'],
+    [409, 'photo_limit', 'limit'],
+    [413, 'file_too_large', 'invalidPhoto'],
+    [400, 'not_jpeg', 'invalidPhoto'],
+  ])('作成：写真の %s %s は、やり直しても通らない理由として返す', async (status, code, reason) => {
+    const invoke = vi.fn().mockResolvedValue({ data: null, error: functionError(status, code) });
+    const repository = createSupabaseEventRepository(fakeClient(created, { invoke }));
+
+    await expect(repository.createEvent(input)).resolves.toEqual({
+      status: 'photoRejected',
+      eventId: 'e1',
+      reason,
+    });
+    // 断られた後の写真は送らない
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('作成：写真の通信・サーバーの失敗は、やり直せる失敗にする', async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValue({ data: null, error: functionError(500, 'upload_failed') });
+    const repository = createSupabaseEventRepository(fakeClient(created, { invoke }));
+
+    await expect(repository.createEvent(input)).rejects.toBeInstanceOf(PhotoUploadError);
+  });
+
+  it('写真のURLの取り直し：期限付きURLから置き場所を読み、作り直す', async () => {
+    const repository = createSupabaseEventRepository(fakeClient(() => ({})));
+
+    await expect(
+      repository.refreshPhotoUrl(
+        'https://x.supabase.co/storage/v1/object/sign/event-photos/e1/p1_thumb.jpg?token=abc',
+      ),
+    ).resolves.toBe('resigned:e1/p1_thumb.jpg');
+    await expect(repository.refreshPhotoUrl('blob:http://localhost/1')).resolves.toBeNull();
   });
 });

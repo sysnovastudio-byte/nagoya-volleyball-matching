@@ -15,6 +15,7 @@ const notConnectedRepository: EventRepository = {
   cancelEvent: notConnected,
   hideMyEvent: notConnected,
   hasHostedEvents: notConnected,
+  refreshPhotoUrl: () => Promise.resolve(null),
 };
 
 /**
@@ -37,6 +38,7 @@ function createRepository(): EventRepository {
       cancelEvent: async (eventId) => (await repository()).cancelEvent(eventId),
       hideMyEvent: async (eventId) => (await repository()).hideMyEvent(eventId),
       hasHostedEvents: async () => (await repository()).hasHostedEvents(),
+      refreshPhotoUrl: async (url) => (await repository()).refreshPhotoUrl(url),
     };
   }
   return supabase ? createSupabaseEventRepository(supabase) : notConnectedRepository;

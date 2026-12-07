@@ -228,6 +228,8 @@ export function createDevEventRepository({
       notifyEventCancelled(db, record, current);
       return Promise.resolve({ status: 'cancelled' });
     },
+    // 【開発専用】写真は画面の中だけのURLで、期限が切れない
+    refreshPhotoUrl: () => Promise.resolve(null),
     // 募集一覧から削除した募集・非表示の募集も数える
     hasHostedEvents: () => {
       const user = currentUser();

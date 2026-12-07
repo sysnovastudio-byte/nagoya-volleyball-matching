@@ -254,8 +254,17 @@ export type HideMyEventResult =
 /** 作成を断る理由。画面は理由に応じて案内する。 */
 export type CreateEventRejection = 'notLoggedIn' | 'profileRequired' | 'rateLimited' | 'invalid';
 
+/**
+ * 写真の保存を断る理由。募集は作成済みで、やり直しても通らない（MVP には編集がなく、後から写真を足せない）。
+ * notAllowed：開催の開始の後・中止の後など、limit：3枚を超える、invalidPhoto：形式・大きさ
+ */
+export type PhotoRejection = 'notAllowed' | 'limit' | 'invalidPhoto';
+
 export type CreateEventResult =
-  { status: 'created'; eventId: string } | { status: 'rejected'; reason: CreateEventRejection };
+  | { status: 'created'; eventId: string }
+  | { status: 'rejected'; reason: CreateEventRejection }
+  /** 募集は作成済み。写真のうち、断られたもの以降は保存していない */
+  | { status: 'photoRejected'; eventId: string; reason: PhotoRejection };
 
 /**
  * 募集の取得・作成の窓口。画面はこの形だけに依存する。
@@ -292,4 +301,9 @@ export interface EventRepository {
    * ホームの「募集を作る」を大きなボタンにするかの表示だけに使う。未ログインは false
    */
   hasHostedEvents(): Promise<boolean>;
+  /**
+   * 写真の表示用のURLを取り直す（期限付きURLの期限が切れたときなど）。取り直せない・取り直す必要がない場合は null。
+   * 見てよいかの判定は、取り直すときにも Storage のポリシーが行う
+   */
+  refreshPhotoUrl(url: string): Promise<string | null>;
 }

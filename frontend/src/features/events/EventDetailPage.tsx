@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useToast } from '../../app/toastContext';
 import { StartConversationButton } from '../conversations/StartConversationButton';
 import { useFlashToast } from '../../app/useFlashToast';
@@ -23,14 +23,28 @@ import { EventStateBadge } from './EventStateBadge';
 import { PhotoSlider } from './PhotoSlider';
 import { websiteDomain } from './eventRules';
 import { areaLabel, formatDateTimeRange, formatFee, kindLabel, levelsLabel } from './format';
-import type { EventDetail as EventDetailData, EventState, PublicEvent } from './types';
+import type {
+  EventDetail as EventDetailData,
+  EventState,
+  PhotoRejection,
+  PublicEvent,
+} from './types';
 import { useEvent } from './useEvent';
 import { useEventLocation } from './useEventLocation';
 
 /** 作成の直後に、募集詳細へ渡す印。 */
 export interface EventDetailLocationState {
   justCreated?: boolean;
+  /** 募集は作成したが、写真の保存を断られた理由 */
+  photoRejection?: PhotoRejection;
 }
+
+/** 写真の保存を断られたときの案内。MVP には編集がないため、後から写真を足せないことも示す */
+const PHOTO_REJECTION_MESSAGES: Record<PhotoRejection, string> = {
+  notAllowed: '写真は保存できませんでした。開催の開始の後や中止の後は、写真を追加できません。',
+  limit: '写真は保存できませんでした。写真は1件に3枚までです。',
+  invalidPhoto: '写真は保存できませんでした。写真の形式か大きさに対応していません。',
+};
 
 /**
  * SCR-006 募集詳細（EVT-03・APP-01・APP-08・CND-10）。立場ごとの表示は docs/10の5-3。
@@ -95,10 +109,19 @@ function EventDetail({ event, onChanged }: EventDetailProps) {
   useFlashToast('justCreated', '募集を公開しました。');
   const apply = useApply(event.id, onChanged);
   const showLocation = event.isHost || canSeeLocation(event);
+  const photoRejection = (useLocation().state as EventDetailLocationState | null)?.photoRejection;
 
   return (
     <article className="flex grow flex-col">
       <div className="mx-auto w-full max-w-280 grow px-4 pt-2 pb-8">
+        {photoRejection && (
+          <p
+            role="alert"
+            className="mb-3 rounded-xl border border-danger bg-surface px-4 py-3 font-bold text-danger"
+          >
+            {PHOTO_REJECTION_MESSAGES[photoRejection]}
+          </p>
+        )}
         {apply.error && (
           <p
             role="alert"

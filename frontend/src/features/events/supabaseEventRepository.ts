@@ -1,5 +1,6 @@
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
 import { EVENT_LIMITS } from './eventRules';
+import { PhotoUploadError } from './photoUploadError';
 import { EMPTY_FILTER } from './eventFilter';
 import type {
   CreateEventRejection,
@@ -10,6 +11,7 @@ import type {
   EventRepository,
   EventState,
   MyEvent,
+  PhotoRejection,
   PublicEvent,
   TargetLevel,
 } from './types';
@@ -21,6 +23,22 @@ const PHOTO_BUCKET = 'event-photos';
  * shortcut: 値は仮（10分）。docs に数値がないため、ユーザーの決定で直す
  */
 const SIGNED_URL_SECONDS = 600;
+/**
+ * Edge Function upload-event-photo が返すコードのうち、やり直しても通らないもの（supabase/functions/upload-event-photo）。
+ * 載せていないコード（認証・通信・サーバーの失敗）は、やり直せる失敗として扱う
+ */
+const PHOTO_REJECTIONS: Record<string, PhotoRejection> = {
+  photo_not_allowed: 'notAllowed',
+  event_not_found: 'notAllowed',
+  photo_limit: 'limit',
+  file_too_large: 'invalidPhoto',
+  image_too_large: 'invalidPhoto',
+  not_jpeg: 'invalidPhoto',
+  invalid_jpeg: 'invalidPhoto',
+  invalid_photo: 'invalidPhoto',
+  missing_file: 'invalidPhoto',
+};
+
 /** get_my_events の1回の上限（20_events.sql） */
 const MY_EVENTS_PAGE = 50;
 
@@ -183,8 +201,14 @@ export function createSupabaseEventRepository(client: SupabaseClient): EventRepo
     };
   };
 
-  /** 写真を1枚ずつ Edge Function で置く。置いた順が並び順になる。 */
-  const uploadPhoto = async (eventId: string, photo: { blob: Blob; thumbnail: { blob: Blob } }) => {
+  /**
+   * 写真を1枚ずつ Edge Function で置く。置いた順が並び順になる。
+   * やり直しても通らない失敗は理由を返し、通信の失敗などは PhotoUploadError にする。
+   */
+  const uploadPhoto = async (
+    eventId: string,
+    photo: { blob: Blob; thumbnail: { blob: Blob } },
+  ): Promise<PhotoRejection | null> => {
     const form = new FormData();
     form.set('event_id', eventId);
     form.set('consent', 'true');
@@ -192,10 +216,14 @@ export function createSupabaseEventRepository(client: SupabaseClient): EventRepo
     form.set('thumbnail', photo.thumbnail.blob, 'thumbnail.jpg');
     const result = await client.functions.invoke<unknown>('upload-event-photo', { body: form });
     const error: unknown = result.error;
-    if (error) {
-      const status = error instanceof FunctionsHttpError ? (error.context as Response).status : 0;
-      throw new Error(`写真を保存できませんでした（${String(status)}）。`, { cause: error });
+    if (!error) return null;
+    if (error instanceof FunctionsHttpError) {
+      const body: unknown = await (error.context as Response).json().catch(() => null);
+      const code = body instanceof Object && 'error' in body ? String(body.error) : '';
+      const reason = PHOTO_REJECTIONS[code];
+      if (reason) return reason;
     }
+    throw new PhotoUploadError(error);
   };
 
   return {
@@ -281,7 +309,10 @@ export function createSupabaseEventRepository(client: SupabaseClient): EventRepo
         // 同じ送信をやり直したとき（写真の途中の失敗の後）は、置き済みの枚数の次から置く。
         // 作成は clientRequestId で同じ募集にまとまる
         const placed = (await getEventRow(eventId))?.photos.length ?? 0;
-        for (const photo of input.photos.slice(placed)) await uploadPhoto(eventId, photo);
+        for (const photo of input.photos.slice(placed)) {
+          const reason = await uploadPhoto(eventId, photo);
+          if (reason) return { status: 'photoRejected', eventId, reason };
+        }
       }
       return { status: 'created', eventId };
     },
@@ -344,6 +375,16 @@ export function createSupabaseEventRepository(client: SupabaseClient): EventRepo
           return false;
         throw error;
       }
+    },
+
+    refreshPhotoUrl: async (url) => {
+      // 期限付きURLの形：…/storage/v1/object/sign/event-photos/<置き場所>?token=…
+      const path = /\/storage\/v1\/object\/sign\/event-photos\/([^?]+)/.exec(url)?.[1];
+      if (!path) return null;
+      const { data, error } = await client.storage
+        .from(PHOTO_BUCKET)
+        .createSignedUrl(decodeURIComponent(path), SIGNED_URL_SECONDS);
+      return error ? null : data.signedUrl;
     },
   };
 }
