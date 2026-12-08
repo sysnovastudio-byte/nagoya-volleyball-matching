@@ -1,5 +1,10 @@
 import type { PublicProfile } from '../profiles/types';
 
+/** 会話の相手。get_my_conversations はニックネームだけを返す。 */
+export type ConversationPartner =
+  | Pick<Extract<PublicProfile, { isWithdrawn: false }>, 'userId' | 'isWithdrawn' | 'nickname'>
+  | Extract<PublicProfile, { isWithdrawn: true }>;
+
 /** 会話の相手との関係。 */
 export type ConversationRole = 'host' | 'inquirer';
 
@@ -12,8 +17,8 @@ export interface ConversationSummary {
   id: string;
   /** 自分の立場。主催者か、問い合わせた人か */
   role: ConversationRole;
-  /** 相手。退会した人は「退会したユーザー」と示す */
-  partner: PublicProfile;
+  /** 相手。名前だけを示す。退会した人は「退会したユーザー」と示す */
+  partner: ConversationPartner;
   event: ConversationEvent;
   /** 最後のメッセージの日時。メッセージがない間は null */
   lastMessageAt: string | null;
