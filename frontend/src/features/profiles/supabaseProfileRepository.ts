@@ -9,8 +9,8 @@ import type {
   PublicProfile,
 } from './types';
 
-/** get_profiles の1行（supabase/schemas/10_auth.sql）。 */
-interface ProfileRow {
+/** get_profiles の1行（supabase/schemas/10_auth.sql）。list_event_applicants も同じ列を返す。 */
+export interface ProfileRow {
   user_id: string;
   nickname: string | null;
   experience_level: ExperienceLevel | null;
@@ -48,6 +48,13 @@ function toMyProfile(row: ProfileRow): MyProfile | null {
 /** 本人が見られない（未ログイン・停止中・管理者）ときに DB が返すコード（03_common.sql）。 */
 const NOT_READABLE = new Set(['auth_required', 'not_allowed']);
 
+/** 他人に見せるプロフィール。退会した人は名前を出さない。プロフィールが未登録の人は null。 */
+export function toPublicProfile(row: ProfileRow): PublicProfile | null {
+  if (row.is_withdrawn) return { userId: row.user_id, isWithdrawn: true };
+  const profile = toMyProfile(row);
+  return profile ? { ...profile, isWithdrawn: false } : null;
+}
+
 export function createSupabaseProfileRepository(client: SupabaseClient): ProfileRepository {
   const fetchProfiles = async (userIds: string[]) => {
     const result = await client.rpc('get_profiles', { p_user_ids: userIds });
@@ -63,12 +70,8 @@ export function createSupabaseProfileRepository(client: SupabaseClient): Profile
   return {
     getProfiles: async (userIds) => {
       if (userIds.length === 0 || (await currentUserId()) === null) return [];
-      return (await fetchProfiles(userIds)).flatMap((row): PublicProfile[] => {
-        if (row.is_withdrawn) return [{ userId: row.user_id, isWithdrawn: true }];
-        const profile = toMyProfile(row);
-        // プロフィールが未登録の人は、見つからない人と同じく含めない
-        return profile ? [{ ...profile, isWithdrawn: false }] : [];
-      });
+      // プロフィールが未登録の人は、見つからない人と同じく含めない
+      return (await fetchProfiles(userIds)).flatMap((row) => toPublicProfile(row) ?? []);
     },
 
     getMyProfile: async () => {
