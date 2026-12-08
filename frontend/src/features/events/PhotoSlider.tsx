@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EventPhoto } from './types';
+import { PhotoImage } from './PhotoImage';
 
 /** 指で動かし終えたと見なすまでの時間（ミリ秒） */
 const SETTLE_MS = 120;
@@ -63,7 +64,7 @@ export function PhotoSlider({ photos }: { photos: readonly EventPhoto[] }) {
   const clone = (photo: EventPhoto | undefined, key: string) =>
     photo && (
       <li key={key} aria-hidden="true" className="w-full shrink-0 snap-center">
-        <img
+        <PhotoImage
           src={photo.url}
           alt=""
           width={photo.width}
@@ -97,7 +98,7 @@ export function PhotoSlider({ photos }: { photos: readonly EventPhoto[] }) {
             aria-current={index === current ? 'true' : undefined}
             className="w-full shrink-0 snap-center"
           >
-            <img
+            <PhotoImage
               src={photo.url}
               alt={`募集の写真（${String(index + 1)}枚目）`}
               width={photo.width}

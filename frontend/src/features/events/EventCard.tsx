@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { EventStateBadge } from './EventStateBadge';
+import { PhotoImage } from './PhotoImage';
 import {
   areaLabel,
   formatFee,
@@ -49,7 +50,7 @@ export function EventCard({ event }: EventCardProps) {
         </p>
         {/* 1枚目の写真の小さい版（2026-11-30 ユーザーの決定）。日付の下に置く。内容は文字で示すため、読み上げでは飛ばす */}
         {event.thumbnailUrl && (
-          <img
+          <PhotoImage
             src={event.thumbnailUrl}
             alt=""
             width={64}
