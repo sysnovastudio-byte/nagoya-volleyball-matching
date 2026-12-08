@@ -17,6 +17,7 @@ import { createDevReportRepository } from '../dev/devReportRepository';
 import { createDevSession } from '../dev/devSession';
 import { AccountRepositoryContext } from '../features/account/repositoryContext';
 import type { AccountRepository } from '../features/account/types';
+import type { ApplicationRepository } from '../features/applications/types';
 import { AdminRepositoryContext } from '../features/admin/repositoryContext';
 import { ApplicationRepositoryContext } from '../features/applications/repositoryContext';
 import { AuthRepositoryContext } from '../features/auth/repositoryContext';
@@ -37,6 +38,7 @@ export function renderApp(
     userId = null,
     mfaVerified = true,
     events,
+    applications,
     conversations,
     auth,
     account,
@@ -45,6 +47,7 @@ export function renderApp(
     /** 管理者（ダミー）の多要素認証 */
     mfaVerified?: boolean;
     events?: Partial<EventRepository>;
+    applications?: Partial<ApplicationRepository>;
     conversations?: Partial<ConversationRepository>;
     auth?: Partial<AuthRepository>;
     account?: Partial<AccountRepository>;
@@ -57,13 +60,17 @@ export function renderApp(
     ...createDevConversationRepository({ db, session }),
     ...conversations,
   };
+  const applicationRepository = {
+    ...createDevApplicationRepository({ db, session }),
+    ...applications,
+  };
   const authRepository = { ...createDevAuthRepository({ db, session }), ...auth };
   const accountRepository = { ...createDevAccountRepository({ db, session }), ...account };
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   render(
     <AuthRepositoryContext value={authRepository}>
       <EventRepositoryContext value={eventRepository}>
-        <ApplicationRepositoryContext value={createDevApplicationRepository({ db, session })}>
+        <ApplicationRepositoryContext value={applicationRepository}>
           <ProfileRepositoryContext value={createDevProfileRepository({ db, session })}>
             <ConversationRepositoryContext value={conversationRepository}>
               <NotificationRepositoryContext

@@ -769,6 +769,27 @@ describe('応募者一覧', () => {
     expect(await screen.findByText(/定員7人/)).toBeInTheDocument();
   });
 
+  it('定員を増やす指定をしても、DB が増やさなかったときは普通の「承認しました」を示す', async () => {
+    const user = userEvent.setup();
+    // 確認している間にキャンセルがあり、空きができた場合（定員を増やさずに承認される）
+    const approveApplication = vi
+      .fn()
+      .mockResolvedValue({ status: 'done', capacityIncreased: false, capacity: 6 });
+    renderApp('/events/dev-b-full/applicants', {
+      userId: HOST,
+      applications: { approveApplication },
+    });
+
+    const [first] = await screen.findAllByRole('button', { name: /を承認する$/ });
+    await user.click(first as HTMLElement);
+    await user.click(screen.getByRole('button', { name: '定員を7人にして承認する' }));
+
+    expect(approveApplication).toHaveBeenCalledWith(expect.any(String), { expandCapacityTo: 7 });
+    const toast = await findToast();
+    expect(toast).toHaveTextContent(/^.+さんの参加を承認しました。$/);
+    expect(toast).not.toHaveTextContent('定員を');
+  });
+
   it('定員を増やす確認は、やめると承認しない', async () => {
     const user = userEvent.setup();
     const { db } = renderApp('/events/dev-b-full/applicants', { userId: HOST });

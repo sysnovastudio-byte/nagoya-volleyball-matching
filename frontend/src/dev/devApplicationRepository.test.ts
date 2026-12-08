@@ -163,7 +163,9 @@ describe('承認・却下', () => {
       (a) => !a.profile.isWithdrawn && a.profile.nickname === 'あおい',
     );
     if (!mine) throw new Error('応募が見つかりません。');
-    expect(await applications.approveApplication(mine.applicationId)).toEqual({ status: 'done' });
+    expect(await applications.approveApplication(mine.applicationId)).toMatchObject({
+      status: 'done',
+    });
 
     session.setUserId('dev-user-a');
     expect((await events.getEvent(HOSTED_EVENT))?.myApplication?.status).toBe('approved');
@@ -185,6 +187,8 @@ describe('承認・却下', () => {
     for (const applicant of pending) {
       expect(await applications.approveApplication(applicant.applicationId)).toEqual({
         status: 'done',
+        capacityIncreased: false,
+        capacity: 12,
       });
     }
     const after = await applicantsOf(applications, HOSTED_EVENT);
@@ -223,7 +227,7 @@ describe('承認・却下', () => {
 
     expect(
       await applications.approveApplication(next.applicationId, { expandCapacityTo: 7 }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', capacityIncreased: true, capacity: 7 });
     expect((await applicantsOf(applications, FULL_EVENT)).event).toMatchObject({
       state: 'full',
       capacity: 7,
@@ -797,7 +801,9 @@ describe('ブロックの影響（docs/11の3-1）', () => {
     );
     expect(mine?.status).toBe('pending');
     if (!mine) throw new Error('応募がありません。');
-    expect(await applications.approveApplication(mine.applicationId)).toEqual({ status: 'done' });
+    expect(await applications.approveApplication(mine.applicationId)).toMatchObject({
+      status: 'done',
+    });
     expect(await applications.revokeApproval(mine.applicationId, 'safety')).toEqual({
       status: 'done',
     });

@@ -45,12 +45,14 @@ describe('createSupabaseApplicationRepository', () => {
     await expect(repository.applyToEvent('e1')).rejects.toMatchObject({ code: '57014' });
   });
 
-  it('承認：満員で定員を増やすときは、新しい定員を渡す。断られた理由を変える', async () => {
-    const rpc = vi.fn<Rpc>(() => ({}));
+  it('承認：満員で定員を増やすときは、新しい定員を渡す。増やしたかは DB の結果で返す', async () => {
+    const rpc = vi.fn<Rpc>(() => ({ data: [{ capacity_increased: true, capacity: 11 }] }));
     const repository = createSupabaseApplicationRepository(fakeClient(rpc));
 
     await expect(repository.approveApplication('a1', { expandCapacityTo: 11 })).resolves.toEqual({
       status: 'done',
+      capacityIncreased: true,
+      capacity: 11,
     });
     expect(rpc).toHaveBeenCalledWith('approve_application', {
       p_participant_id: 'a1',

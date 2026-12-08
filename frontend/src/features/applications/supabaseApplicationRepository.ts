@@ -134,12 +134,20 @@ export function createSupabaseApplicationRepository(client: SupabaseClient): App
       return result.status === 'done' ? { status: 'applied' } : result;
     },
 
-    approveApplication: (id, options) =>
-      act(
-        'approve_application',
-        { p_participant_id: id, p_new_capacity: options?.expandCapacityTo ?? null },
-        DECISION_REJECTIONS,
-      ),
+    approveApplication: async (id, options) => {
+      const result = await client.rpc('approve_application', {
+        p_participant_id: id,
+        p_new_capacity: options?.expandCapacityTo ?? null,
+      });
+      if (result.error) {
+        const reason = DECISION_REJECTIONS[codeOf(result.error) ?? ''];
+        if (reason) return { status: 'rejected', reason };
+        throw result.error;
+      }
+      const row = (result.data as { capacity_increased: boolean; capacity: number }[] | null)?.[0];
+      if (!row) throw new Error('承認の結果がありません。');
+      return { status: 'done', capacityIncreased: row.capacity_increased, capacity: row.capacity };
+    },
 
     rejectApplication: (id) =>
       act('reject_application', { p_participant_id: id }, DECISION_REJECTIONS),
