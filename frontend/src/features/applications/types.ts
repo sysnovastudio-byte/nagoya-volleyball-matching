@@ -57,6 +57,15 @@ export type DecisionRejection =
 
 export type DecisionResult = { status: 'done' } | { status: 'rejected'; reason: DecisionRejection };
 
+/**
+ * 承認の結果。定員を増やしたか（capacityIncreased）と、承認した後の定員を返す。
+ * 増やす指定をしても、その間にキャンセルなどで空きができていれば増やさない（DB が決める）。
+ * 画面はこの値で通知を出し分ける【2026-12-08 ユーザーの決定】
+ */
+export type ApproveResult =
+  | { status: 'done'; capacityIncreased: boolean; capacity: number }
+  | { status: 'rejected'; reason: DecisionRejection };
+
 /** 承認の取り消しの理由（docs/11の3-3、docs/06の4-19）。画面にもこの順で示す。 */
 export const REVOKE_REASONS = [
   'mistaken_approval',
@@ -168,7 +177,7 @@ export interface ApplicationRepository {
   approveApplication(
     applicationId: string,
     options?: { expandCapacityTo?: number },
-  ): Promise<DecisionResult>;
+  ): Promise<ApproveResult>;
   rejectApplication(applicationId: string): Promise<DecisionResult>;
   /**
    * 主催者が承認を取り消す（APP-11）。理由は必須。参加者へ通知し、相手は同じ募集に再応募できなくなる。

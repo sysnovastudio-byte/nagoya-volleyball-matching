@@ -1,9 +1,11 @@
 import { lazyDev } from '../../lib/lazyDev';
+import { supabase } from '../../lib/supabase';
+import { createSupabaseApplicationRepository } from './supabaseApplicationRepository';
 import type { ApplicationRepository } from './types';
 
 const notConnected = () => Promise.reject(new Error('データの取得先に接続していません。'));
 
-/** まだ接続していない場合の実装。本番用のビルドでは、今はこれを使う。 */
+/** Supabase の URL とキーがない場合の実装。 */
 const notConnectedRepository: ApplicationRepository = {
   applyToEvent: notConnected,
   approveApplication: notConnected,
@@ -16,9 +18,12 @@ const notConnectedRepository: ApplicationRepository = {
   getMyParticipations: notConnected,
 };
 
-/** 開発時だけ、ダミーデータの実装を動的に読み込む（events/repository.ts と同じ方法）。 */
+/**
+ * 開発時に VITE_USE_DEV_DATA=true のときだけ、ダミーデータの実装を読み込む。それ以外は Supabase。
+ * 条件はこの場に直接書く（別のファイルの定数にすると、本番用のビルドに残る）。
+ */
 function createRepository(): ApplicationRepository {
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_DEV_DATA === 'true') {
     const repository = lazyDev(
       async () => (await import('../../dev/devRepositories')).devApplicationRepository,
     );
@@ -35,7 +40,7 @@ function createRepository(): ApplicationRepository {
       getMyParticipations: async () => (await repository()).getMyParticipations(),
     };
   }
-  return notConnectedRepository;
+  return supabase ? createSupabaseApplicationRepository(supabase) : notConnectedRepository;
 }
 
 export const applicationRepository = createRepository();

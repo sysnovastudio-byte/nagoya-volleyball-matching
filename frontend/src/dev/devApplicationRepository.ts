@@ -241,8 +241,18 @@ export function createDevApplicationRepository({
       return Promise.resolve({ status: 'applied' });
     },
 
-    approveApplication: (applicationId, options) =>
-      Promise.resolve(decide(applicationId, 'approved', options?.expandCapacityTo)),
+    approveApplication: (applicationId, options) => {
+      const eventId = db.applications.find((item) => item.id === applicationId)?.eventId;
+      const record = db.events.find((event) => event.id === eventId);
+      const before = record?.capacity ?? 0;
+      const result = decide(applicationId, 'approved', options?.expandCapacityTo);
+      const capacity = record?.capacity ?? 0;
+      return Promise.resolve(
+        result.status === 'rejected'
+          ? result
+          : { status: 'done', capacityIncreased: capacity > before, capacity },
+      );
+    },
     rejectApplication: (applicationId) => Promise.resolve(decide(applicationId, 'rejected')),
     revokeApproval: (applicationId, reason) => Promise.resolve(revoke(applicationId, reason)),
     cancelParticipation: (applicationId) => Promise.resolve(changeOwn(applicationId, 'cancel')),

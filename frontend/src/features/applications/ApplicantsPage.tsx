@@ -21,6 +21,7 @@ import {
   type Applicant,
   type ApplicantList,
   type DecisionRejection,
+  type DecisionResult,
   type RevokeReason,
   type RevokeRejection,
 } from './types';
@@ -178,21 +179,25 @@ function Applicants({ list, onChanged }: ApplicantsProps) {
     setError(null);
     const name = displayName(applicant.profile);
     try {
-      const result =
-        decision === 'approve'
-          ? await repository.approveApplication(
-              applicant.applicationId,
-              expandTo === null ? undefined : { expandCapacityTo: expandTo },
-            )
-          : await repository.rejectApplication(applicant.applicationId);
-      if (result.status === 'done') {
-        toast(
-          decision === 'approve'
-            ? expandTo === null
-              ? `${name}さんの参加を承認しました。`
-              : `定員を${expandTo}人に増やして、${name}さんの参加を承認しました。`
-            : `${name}さんの応募を却下しました。`,
+      let result: DecisionResult;
+      let done: string;
+      if (decision === 'approve') {
+        const approved = await repository.approveApplication(
+          applicant.applicationId,
+          expandTo === null ? undefined : { expandCapacityTo: expandTo },
         );
+        result = approved;
+        // 定員を増やしたかは DB の結果で決める（増やす指定をしても、空きができていれば増やさない）
+        done =
+          approved.status === 'done' && approved.capacityIncreased
+            ? `定員を${String(approved.capacity)}人に増やして、${name}さんの参加を承認しました。`
+            : `${name}さんの参加を承認しました。`;
+      } else {
+        result = await repository.rejectApplication(applicant.applicationId);
+        done = `${name}さんの応募を却下しました。`;
+      }
+      if (result.status === 'done') {
+        toast(done);
       } else {
         setError(DECISION_ERRORS[result.reason]);
       }

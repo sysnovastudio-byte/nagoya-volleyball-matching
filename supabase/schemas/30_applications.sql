@@ -352,14 +352,17 @@ revoke all on function private.lock_application_as_host(uuid) from public, anon,
 -- 指定がない・一致しないときは capacity_full、定員が100のときは capacity_max。
 -- 定員に達していないときは、指定があっても定員を変えない（その間にキャンセルがあった場合など）。
 -- 申請者が利用中でなければ counterpart_unavailable（5-1 の手順1）
+-- 定員を増やしたか（capacity_increased）と、承認した後の定員（capacity）を1行で返す。
+-- 画面はこれで通知を出し分ける（増やす指定をしても、空きができていれば増やさない）【2026-12-08 ユーザーの決定】
 -- ---------------------------------------------------------------------
 create function private.approve_application(p_participant_id uuid, p_new_capacity integer)
-  returns void
+  returns table (capacity_increased boolean, capacity integer)
   language plpgsql
   volatile
   security definer
   set search_path = ''
 as $$
+#variable_conflict use_column
 declare
   v_app public.event_participants;
   v_event public.events;
@@ -403,6 +406,8 @@ begin
   where id = v_app.id;
 
   perform private.notify_application(v_app.id, 'approved');
+
+  return query select v_increase, case when v_increase then v_event.capacity + 1 else v_event.capacity end;
 end;
 $$;
 
@@ -410,13 +415,13 @@ revoke all on function private.approve_application(uuid, integer) from public, a
 grant execute on function private.approve_application(uuid, integer) to authenticated;
 
 create function public.approve_application(p_participant_id uuid, p_new_capacity integer default null)
-  returns void
+  returns table (capacity_increased boolean, capacity integer)
   language sql
   volatile
   security invoker
   set search_path = ''
 as $$
-  select private.approve_application(p_participant_id, p_new_capacity);
+  select * from private.approve_application(p_participant_id, p_new_capacity);
 $$;
 
 revoke all on function public.approve_application(uuid, integer) from public, anon, authenticated, service_role;
