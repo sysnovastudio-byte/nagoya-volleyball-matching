@@ -361,7 +361,7 @@ create function private.approve_application(p_participant_id uuid, p_new_capacit
   volatile
   security definer
   set search_path = ''
-as $
+as $$
 #variable_conflict use_column
 declare
   v_app public.event_participants;
@@ -409,7 +409,7 @@ begin
 
   return query select v_increase, case when v_increase then v_event.capacity + 1 else v_event.capacity end;
 end;
-$;
+$$;
 
 revoke all on function private.approve_application(uuid, integer) from public, anon, authenticated, service_role;
 grant execute on function private.approve_application(uuid, integer) to authenticated;
@@ -420,9 +420,9 @@ create function public.approve_application(p_participant_id uuid, p_new_capacity
   volatile
   security invoker
   set search_path = ''
-as $
+as $$
   select * from private.approve_application(p_participant_id, p_new_capacity);
-$;
+$$;
 
 revoke all on function public.approve_application(uuid, integer) from public, anon, authenticated, service_role;
 grant execute on function public.approve_application(uuid, integer) to authenticated;

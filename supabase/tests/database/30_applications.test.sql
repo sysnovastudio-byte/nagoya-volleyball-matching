@@ -383,8 +383,8 @@ select throws_ok($$select public.approve_application('abababab-0000-4000-8000-00
 select throws_ok($$select public.approve_application('abababab-0000-4000-8000-000000000002', 3)$$,
   'P0001', 'capacity_full', '増やした後の定員が今の定員＋1 と違えば承認できない');
 select results_eq(
-  $select * from public.approve_application('abababab-0000-4000-8000-000000000002', 2)$,
-  $values (true, 2)$,
+  $$select * from public.approve_application('abababab-0000-4000-8000-000000000002', 2)$$,
+  $$values (true, 2)$$,
   '満員のときは、定員を1増やして承認でき、増やしたことと新しい定員を返す'
 );
 select results_eq(
@@ -428,8 +428,8 @@ reset role;
 set local request.jwt.claims to '{"sub": "aaaaaaaa-0000-4000-8000-000000000001", "role": "authenticated", "aal": "aal1"}';
 set local role authenticated;
 select results_eq(
-  $select * from public.approve_application('abababab-0000-4000-8000-000000000003', 3)$,
-  $values (false, 2)$,
+  $$select * from public.approve_application('abababab-0000-4000-8000-000000000003', 3)$$,
+  $$values (false, 2)$$,
   'キャンセルで空いた枠には、定員を増やす指定があっても増やさずに承認し、増やしていないことを返す'
 );
 select is((select capacity from public.events where id = 'eeeeeeee-0000-4000-8000-000000000002'), 2,
