@@ -2149,6 +2149,42 @@ describe('会話（SCR-011）', () => {
     expect(input).toHaveValue('送れないかもしれない');
   });
 
+  it('プロフィールが未登録で断られたら、登録を案内し、入力画面へ移れる（戻り先はこの会話）', async () => {
+    const user = userEvent.setup();
+    renderApp('/conversations/dev-conv-question', {
+      userId: 'dev-user-a',
+      conversations: {
+        send: () => Promise.resolve({ status: 'rejected', reason: 'profileRequired' }),
+      },
+    });
+
+    const input = await screen.findByLabelText('メッセージ');
+    await user.type(input, 'よろしくお願いします');
+    await user.click(screen.getByRole('button', { name: '送信' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^プロフィールを登録すると送信できます$/,
+    );
+    expect(screen.getByRole('link', { name: 'プロフィールを登録する' })).toHaveAttribute(
+      'href',
+      '/profile/edit?next=%2Fconversations%2Fdev-conv-question',
+    );
+    expect(input).toHaveValue('よろしくお願いします');
+  });
+
+  it('会話の相手の名前から、相手のプロフィールを開ける', async () => {
+    const user = userEvent.setup();
+    renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'そら' });
+    const link = within(heading).getByRole('link', { name: 'そら' });
+    expect(link).toHaveAttribute('href', '/users/dev-user-b');
+    await user.click(link);
+
+    expect(await screen.findByText('経験者')).toBeInTheDocument();
+    expect(screen.queryByLabelText('メッセージ')).not.toBeInTheDocument();
+  });
+
   it('通信に失敗しても、入力を残す', async () => {
     const user = userEvent.setup();
     renderApp('/conversations/dev-conv-question', {

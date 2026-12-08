@@ -58,6 +58,7 @@ const START_REJECTIONS: Record<string, StartRejection> = {
 
 const SEND_REJECTIONS: Record<string, SendRejection> = {
   ...Object.fromEntries(SESSION_CODES.map((code) => [code, 'notLoggedIn' as const])),
+  profile_required: 'profileRequired',
   cannot_send: 'notAllowed',
   '22P02': 'notAllowed',
   rate_limited: 'rateLimited',

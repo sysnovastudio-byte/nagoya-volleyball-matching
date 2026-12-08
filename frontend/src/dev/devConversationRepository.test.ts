@@ -46,6 +46,23 @@ describe('当事者だけが見られる', () => {
     },
   );
 
+  it('プロフィールが未登録なら、送信できず profileRequired を返す', async () => {
+    const { repository, db } = setup('dev-user-a');
+    const me = db.users.find((user) => user.id === 'dev-user-a');
+    if (!me) throw new Error('dev-user-a がいない');
+    me.profile = null;
+    const count = db.messages.length;
+
+    expect(
+      await repository.send({
+        conversationId: 'dev-conv-question',
+        body: 'こんにちは',
+        clientRequestId: requestId(),
+      }),
+    ).toEqual({ status: 'rejected', reason: 'profileRequired' });
+    expect(db.messages).toHaveLength(count);
+  });
+
   it('当事者でない人は、送信もできない', async () => {
     const { repository, db } = setup('dev-member-13');
     const count = db.messages.length;

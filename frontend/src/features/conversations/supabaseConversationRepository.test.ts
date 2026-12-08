@@ -84,6 +84,7 @@ describe('createSupabaseConversationRepository', () => {
     ['cannot_send', 'notAllowed'],
     ['rate_limited', 'rateLimited'],
     ['invalid_body', 'invalid'],
+    ['profile_required', 'profileRequired'],
     ['not_allowed', 'notLoggedIn'],
   ])('送信：DB の %s を画面の理由 %s に変える', async (message, reason) => {
     const repository = createSupabaseConversationRepository(fakeClient(rejectWith(message)));

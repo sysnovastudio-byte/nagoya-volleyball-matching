@@ -77,7 +77,11 @@ export type SendMessageResult =
    * rateLimited は、送信の回数（1分間に10通・1時間に60通）に達した。相手の事情より先に判定するため、
    * 案内しても、ブロックなどを推測させない（docs/06の5-7の5・6、docs/10の11-3）
    */
-  | { status: 'rejected'; reason: 'notLoggedIn' | 'invalid' | 'notAllowed' | 'rateLimited' };
+  /** profileRequired は、自分のプロフィールが未登録（自分の事情のため、案内してよい） */
+  | {
+      status: 'rejected';
+      reason: 'notLoggedIn' | 'profileRequired' | 'invalid' | 'notAllowed' | 'rateLimited';
+    };
 
 /**
  * 会話の窓口。将来は docs/06の6-5の関数を呼ぶ実装に置き換える。
