@@ -1,5 +1,10 @@
 import type { PublicProfile } from '../profiles/types';
 
+/** 会話の相手。get_my_conversations はニックネームだけを返す。 */
+export type ConversationPartner =
+  | Pick<Extract<PublicProfile, { isWithdrawn: false }>, 'userId' | 'isWithdrawn' | 'nickname'>
+  | Extract<PublicProfile, { isWithdrawn: true }>;
+
 /** 会話の相手との関係。 */
 export type ConversationRole = 'host' | 'inquirer';
 
@@ -12,8 +17,8 @@ export interface ConversationSummary {
   id: string;
   /** 自分の立場。主催者か、問い合わせた人か */
   role: ConversationRole;
-  /** 相手。退会した人は「退会したユーザー」と示す */
-  partner: PublicProfile;
+  /** 相手。名前だけを示す。退会した人は「退会したユーザー」と示す */
+  partner: ConversationPartner;
   event: ConversationEvent;
   /** 最後のメッセージの日時。メッセージがない間は null */
   lastMessageAt: string | null;
@@ -72,7 +77,11 @@ export type SendMessageResult =
    * rateLimited は、送信の回数（1分間に10通・1時間に60通）に達した。相手の事情より先に判定するため、
    * 案内しても、ブロックなどを推測させない（docs/06の5-7の5・6、docs/10の11-3）
    */
-  | { status: 'rejected'; reason: 'notLoggedIn' | 'invalid' | 'notAllowed' | 'rateLimited' };
+  /** profileRequired は、自分のプロフィールが未登録（自分の事情のため、案内してよい） */
+  | {
+      status: 'rejected';
+      reason: 'notLoggedIn' | 'profileRequired' | 'invalid' | 'notAllowed' | 'rateLimited';
+    };
 
 /**
  * 会話の窓口。将来は docs/06の6-5の関数を呼ぶ実装に置き換える。

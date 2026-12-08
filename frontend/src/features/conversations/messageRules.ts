@@ -31,6 +31,7 @@ export function checkMessageBody(body: string): string | null {
  */
 export const REJECTED_MESSAGES = {
   notAllowed: '送信できません',
+  profileRequired: 'プロフィールを登録すると送信できます',
   sendRateLimited: `送信は、1分間に${RATE_LIMITS.messagePerMinute.max}通・1時間に${RATE_LIMITS.messagePerHour.max}通までです。時間をおいてお試しください。`,
   startRateLimited: `新しい会話を始められるのは、24時間に${RATE_LIMITS.conversationStart.max}件までです。時間をおいてお試しください。`,
 } as const;

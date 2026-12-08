@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useResource } from '../../app/useResource';
-import { Button } from '../../components/ui/Button';
+import { Button, ButtonLink } from '../../components/ui/Button';
 import { INPUT_CLASS } from '../../components/ui/FormField';
 import { StatusMessage } from '../../components/ui/StatusMessage';
 import { textLength } from '../../lib/text';
+import { profileEditPath } from '../auth/loginRedirect';
 import { formatDateTimeRange } from '../events/format';
 import { Avatar } from '../profiles/Avatar';
 import { displayName } from '../profiles/format';
@@ -332,6 +333,8 @@ function Composer({ conversationId, onSent }: ComposerProps) {
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [profileRequired, setProfileRequired] = useState(false);
+  const { pathname } = useLocation();
   // 同じ下書きの送り直しは、同じ値で送る。窓口が1件にまとめる（二重送信の防止）
   const requestId = useRef(newRequestId());
   const sending = useRef(false);
@@ -349,6 +352,7 @@ function Composer({ conversationId, onSent }: ComposerProps) {
     sending.current = true;
     setBusy(true);
     setError(null);
+    setProfileRequired(false);
     try {
       const result = await repository.send({
         conversationId,
@@ -359,6 +363,10 @@ function Composer({ conversationId, onSent }: ComposerProps) {
         setBody('');
         requestId.current = newRequestId();
         onSent(result.message);
+      } else if (result.reason === 'profileRequired') {
+        // 自分の事情のため案内し、プロフィールの入力へ移れるようにする。入力した後はこの会話に戻る
+        setError(REJECTED_MESSAGES.profileRequired);
+        setProfileRequired(true);
       } else {
         // 期間・ブロックなどの理由は示さない（docs/11の3-1、Q-20）。回数の上限だけは案内する。
         // 入力した内容は残す
@@ -388,6 +396,13 @@ function Composer({ conversationId, onSent }: ComposerProps) {
         <p id="message-error" role="alert" className="mb-2 font-bold text-danger">
           {error}
         </p>
+      )}
+      {profileRequired && (
+        <div className="mb-2">
+          <ButtonLink to={profileEditPath(pathname)} variant="secondary" size="small">
+            プロフィールを登録する
+          </ButtonLink>
+        </div>
       )}
       <label htmlFor="message-body" className="sr-only">
         メッセージ

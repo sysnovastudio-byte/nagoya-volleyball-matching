@@ -261,6 +261,8 @@ export function createDevConversationRepository({
       if (repeated) {
         return Promise.resolve({ status: 'sent', message: toMessage(repeated, user.id) });
       }
+      // send_message と同じく、同じ送信の確認の後、期間より先に判定する
+      if (!user.profile) return Promise.resolve({ status: 'rejected', reason: 'profileRequired' });
       if (checkMessageBody(body) !== null) {
         return Promise.resolve({ status: 'rejected', reason: 'invalid' });
       }
