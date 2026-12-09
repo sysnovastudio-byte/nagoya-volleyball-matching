@@ -58,7 +58,7 @@ const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
 
 describe('募集一覧のページ分け（1ページ10件）', () => {
   it('ページを選ぶと、次の10件を示す。1ページ目に戻れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
     expect(await screen.findAllByRole('article')).toHaveLength(10);
     const pages = screen.getByRole('navigation', { name: 'ページ' });
@@ -78,7 +78,7 @@ describe('募集一覧のページ分け（1ページ10件）', () => {
   });
 
   it('ページの選択は、一覧の下にも置く', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
     const bottom = await screen.findByRole('navigation', { name: 'ページ（一覧の下）' });
     await user.click(within(bottom).getByRole('link', { name: 'ページ2' }));
@@ -88,7 +88,7 @@ describe('募集一覧のページ分け（1ページ10件）', () => {
   });
 
   it('絞り込むと1ページ目に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/?page=2');
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(8);
@@ -125,7 +125,7 @@ describe('サークルのホームページ', () => {
   });
 
   it('募集作成では https のURLだけを受け付ける', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -140,7 +140,7 @@ describe('サークルのホームページ', () => {
 
 describe('募集の写真', () => {
   it('写真を載せるときは、写っている人の同意の確認を必須にする', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -158,7 +158,7 @@ describe('募集の写真', () => {
   });
 
   it('3枚まで載せられ、公開すると募集詳細に示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -198,7 +198,7 @@ describe('募集の写真', () => {
   });
 
   it('2枚の後にさらに2枚を選ぶと、3枚目までだけを受け付ける', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
@@ -218,7 +218,7 @@ describe('募集の写真', () => {
   });
 
   it('取り除くと、同意の確認も外れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await user.upload(screen.getByLabelText(/写真を選ぶ/), photo('a.jpg'));
@@ -232,7 +232,7 @@ describe('募集の写真', () => {
 
   it('縮小できなかった写真は、理由を示して入れない', async () => {
     processPhoto.mockResolvedValueOnce({ status: 'rejected', reason: 'type' });
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await user.upload(screen.getByLabelText(/写真を選ぶ/), photo('a.jpg'));
@@ -246,7 +246,7 @@ describe('募集の写真', () => {
 
 describe('最初からある募集の写真（ダミー）', () => {
   it('一覧のカードに1枚目の小さい版を、詳細に写真をすべて示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
     const card = (
       await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' })
@@ -260,7 +260,7 @@ describe('最初からある募集の写真（ダミー）', () => {
   });
 
   it('詳細では「チームの雰囲気」の見出しで、1枚ずつ前へ・次へで送り、端で反対側に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-beginner-afternoon');
     const section = await screen.findByRole('region', { name: 'チームの雰囲気' });
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('チームの雰囲気');
@@ -313,7 +313,7 @@ describe('最初からある募集の写真（ダミー）', () => {
 
 describe('通知の削除', () => {
   it('自分の通知を削除すると一覧から消え、未読の数も変わる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/notifications', { userId: 'dev-user-a' });
     const buttons = await screen.findAllByRole('button', { name: /^この通知を削除する/ });
     const before = buttons.length;
@@ -332,7 +332,7 @@ describe('通知の削除', () => {
 
 describe('応募一覧からの削除', () => {
   it('キャンセルした応募は、確認のうえ一覧から削除できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: 'dev-user-a' });
     const section = await screen.findByRole('region', { name: '応募一覧' });
     const item = (await within(section).findByRole('link', { name: '日曜朝のゆるバレー' })).closest(

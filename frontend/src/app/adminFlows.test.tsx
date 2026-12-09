@@ -50,7 +50,7 @@ describe('管理の画面の入口（docs/11の4-1）', () => {
 
 describe('通報管理（SCR-021、SAFE-06・07）', () => {
   it('未対応の件数と一覧を示し、状態で絞り込める', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/admin/reports', { userId: ADMIN });
 
     expect(
@@ -68,7 +68,7 @@ describe('通報管理（SCR-021、SAFE-06・07）', () => {
   });
 
   it('控えを確かめ、対応中から対応済みにする。終わった通報は戻せない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/admin/reports/dev-report-2', { userId: ADMIN });
 
     const snapshot = await screen.findByRole('region', { name: '控え（通報したときの内容）' });
@@ -88,7 +88,7 @@ describe('通報管理（SCR-021、SAFE-06・07）', () => {
   });
 
   it('募集の通報から、確認してから募集を非表示にし、同時に中止する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/admin/reports/dev-report-1', { userId: ADMIN });
 
     const hide = await screen.findByRole('region', { name: '募集の非表示' });
@@ -108,7 +108,7 @@ describe('通報管理（SCR-021、SAFE-06・07）', () => {
   });
 
   it('通報された人の利用者管理へ移れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/admin/reports/dev-report-2', { userId: ADMIN });
 
     await user.click(await screen.findByRole('link', { name: '利用者管理で見る' }));
@@ -123,7 +123,7 @@ describe('通報管理（SCR-021、SAFE-06・07）', () => {
 
 describe('利用者管理（SCR-022、SAFE-05・CND-07）', () => {
   it('ニックネームで探し、影響を確かめてから停止し、解除する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/admin/users', { userId: ADMIN });
 
     await user.type(await screen.findByRole('searchbox', { name: 'ニックネーム' }), 'あおい');

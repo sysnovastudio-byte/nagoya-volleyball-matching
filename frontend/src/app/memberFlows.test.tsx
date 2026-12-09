@@ -105,7 +105,7 @@ describe('要ログインの画面', () => {
   });
 
   it('ログアウトすると、ホームに戻り未ログインの表示になる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/settings', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('button', { name: 'ログアウト' }));
@@ -138,7 +138,7 @@ describe('募集一覧の「募集を作る」', () => {
 
 describe('募集作成', () => {
   it('作成すると、募集詳細へ移り、主催者に住所を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
@@ -158,7 +158,7 @@ describe('募集作成', () => {
   });
 
   it('区は名古屋市を選んだときだけ選び、ほかの市町村では区を持たずに作る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const createEvent = vi.fn<EventRepository['createEvent']>().mockResolvedValue({
       status: 'rejected',
       reason: 'rateLimited',
@@ -177,7 +177,7 @@ describe('募集作成', () => {
   });
 
   it('種別は任意で、選ぶと詳細に示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -212,7 +212,7 @@ describe('募集作成', () => {
   });
 
   it('誤りがあれば送らず、最初の誤りの項目へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const createEvent = vi.fn<EventRepository['createEvent']>();
     renderApp('/events/new', { userId: 'dev-user-a', events: { createEvent } });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
@@ -228,7 +228,7 @@ describe('募集作成', () => {
   });
 
   it('送信中は二重に押せない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let finish: (value: Awaited<ReturnType<EventRepository['createEvent']>>) => void = () =>
       undefined;
     const createEvent = vi.fn<EventRepository['createEvent']>(
@@ -255,7 +255,7 @@ describe('募集作成', () => {
   });
 
   it('失敗しても、入力を残す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const createEvent = vi
       .fn<EventRepository['createEvent']>()
       .mockRejectedValue(new Error('失敗'));
@@ -274,7 +274,7 @@ describe('募集作成', () => {
   });
 
   it('公開の前に、日時・開催地・住所を示して確かめる。まだ送らない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const createEvent = vi.fn<EventRepository['createEvent']>();
     renderApp('/events/new', { userId: 'dev-user-a', events: { createEvent } });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
@@ -311,7 +311,7 @@ describe('募集作成', () => {
   });
 
   it('確認から入力に戻ると、入力を残し、直してからもう一度確かめられる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -328,7 +328,7 @@ describe('募集作成', () => {
   });
 
   it('確認の画面から移るときも、入力をやめるか確認する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await fillValidForm(user);
@@ -346,7 +346,7 @@ describe('募集作成', () => {
   });
 
   it('入力中にやめるときは確認する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await user.type(screen.getByLabelText(/タイトル/), '途中');
@@ -366,7 +366,7 @@ describe('募集作成', () => {
   });
 
   it('入力中に下部の移動を押したときも確認し、続けるなら入力を残す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     await user.type(screen.getByLabelText(/タイトル/), '途中');
@@ -390,7 +390,7 @@ describe('募集作成', () => {
   });
 
   it('何も入力していなければ、確認せずに移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
@@ -402,7 +402,7 @@ describe('募集作成', () => {
   });
 
   it('終了が開始より前なら翌日として扱う。深夜にかかっても注意は出さない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
 
@@ -471,7 +471,7 @@ describe('募集作成', () => {
   });
 
   it('プロフィール未登録の人は、入力画面へ移り、保存すると募集作成に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-no-profile' });
 
     expect(
@@ -514,7 +514,7 @@ describe('募集詳細（主催者）', () => {
 
 describe('募集の中止（SCR-006）', () => {
   it('主催者は、影響を確かめてから中止し、参加者に通知が届く', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp(`/events/${HOSTED_EVENT}`, { userId: HOST });
 
     const counts = await screen.findAllByText(
@@ -547,7 +547,7 @@ describe('募集の中止（SCR-006）', () => {
   });
 
   it('中止の確認は、やめると何もしない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}`, { userId: HOST });
 
     await user.click(await findFirstButton('募集を中止する'));
@@ -567,7 +567,7 @@ describe('募集の中止（SCR-006）', () => {
   });
 
   it('中止された募集の参加者には、中止を示し、住所を見せない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp('/events/dev-family-morning', { userId: 'dev-host-yui' });
     await user.click(await findFirstButton('募集を中止する'));
     const [group] = screen.getAllByRole('group', { name: '募集の中止の確認' });
@@ -601,7 +601,7 @@ async function findFirstButton(name: string | RegExp) {
 
 describe('募集詳細（応募者）', () => {
   it('未応募 → 応募すると、承認待ちになる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
 
     await user.click(await findFirstButton('応募する'));
@@ -639,7 +639,7 @@ describe('募集詳細（応募者）', () => {
   });
 
   it('満員の募集でも、主催者が判断することを添えて応募できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-easy-morning', { userId: 'dev-member-13' });
 
     expect(
@@ -678,7 +678,7 @@ describe('募集詳細（応募者）', () => {
 
 describe('応募者一覧', () => {
   it('承認の取り消しは、理由を選び確認してから行い、「その他」に移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     const summary = await screen.findByRole('region', { name: '定員と承認済みの数' });
@@ -693,7 +693,8 @@ describe('応募者一覧', () => {
     await user.click(submit);
 
     expect(await findToast()).toHaveTextContent('ひなたさんの承認を取り消しました。');
-    expect(summary).toHaveTextContent('承認済み 8人');
+    // 数は一覧を読み直してから変わる。トーストより後になることがある
+    await waitFor(() => expect(summary).toHaveTextContent('承認済み 8人'));
     await user.click(screen.getByRole('button', { name: /その他/ }));
     expect(screen.getByRole('link', { name: 'ひなた' }).closest('li')).toHaveTextContent(
       '承認取り消し',
@@ -701,7 +702,7 @@ describe('応募者一覧', () => {
   });
 
   it('承認の取り消しは、やめると何もしない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await screen.findByRole('region', { name: '定員と承認済みの数' });
@@ -713,7 +714,7 @@ describe('応募者一覧', () => {
   });
 
   it('承認すると承認済みに移り、定員の数が変わる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     const summary = await screen.findByRole('region', { name: '定員と承認済みの数' });
@@ -721,7 +722,8 @@ describe('応募者一覧', () => {
     await user.click(screen.getByRole('button', { name: 'りくさんを承認する' }));
 
     expect(await findToast()).toHaveTextContent('りくさんの参加を承認しました。');
-    expect(summary).toHaveTextContent('承認済み 10人');
+    // 数と一覧は読み直してから変わる。トーストより後になることがある
+    await waitFor(() => expect(summary).toHaveTextContent('承認済み 10人'));
     expect(screen.queryByRole('button', { name: 'りくさんを承認する' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /承認済み/ }));
     expect(screen.getByRole('link', { name: 'りく' })).toHaveAttribute(
@@ -731,7 +733,7 @@ describe('応募者一覧', () => {
   });
 
   it('却下は確認してから行う', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await user.click(await screen.findByRole('button', { name: 'りくさんの応募を却下する' }));
@@ -750,7 +752,7 @@ describe('応募者一覧', () => {
   });
 
   it('満員の募集では、定員を増やすことを確かめてから承認する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-b-full/applicants', { userId: HOST });
 
     expect(
@@ -770,7 +772,7 @@ describe('応募者一覧', () => {
   });
 
   it('定員を増やす指定をしても、DB が増やさなかったときは普通の「承認しました」を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     // 確認している間にキャンセルがあり、空きができた場合（定員を増やさずに承認される）
     const approveApplication = vi
       .fn()
@@ -791,7 +793,7 @@ describe('応募者一覧', () => {
   });
 
   it('定員を増やす確認は、やめると承認しない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/events/dev-b-full/applicants', { userId: HOST });
 
     const [first] = await screen.findAllByRole('button', { name: /を承認する$/ });
@@ -823,7 +825,7 @@ describe('応募者一覧', () => {
 
 describe('キャンセル・取り下げ・再応募（SCR-006）', () => {
   it('承認済みの参加は、確認してからキャンセルし、住所を隠して再応募を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-family-morning', { userId: 'dev-user-a' });
     await screen.findByText('ダミー住所E（架空）');
 
@@ -842,7 +844,7 @@ describe('キャンセル・取り下げ・再応募（SCR-006）', () => {
   });
 
   it('キャンセルの確認は、やめると何もしない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-family-morning', { userId: 'dev-user-a' });
 
     await user.click(await findFirstButton('参加をキャンセルする'));
@@ -855,7 +857,7 @@ describe('キャンセル・取り下げ・再応募（SCR-006）', () => {
   });
 
   it('承認待ちの応募は、確認してから取り下げる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-weekday-night', { userId: 'dev-user-a' });
 
     await user.click(await findFirstButton('応募を取り下げる'));
@@ -868,7 +870,7 @@ describe('キャンセル・取り下げ・再応募（SCR-006）', () => {
   });
 
   it('キャンセルした満員の募集に、もう一度応募できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-easy-morning', { userId: 'dev-user-a' });
 
     expect((await screen.findAllByText('参加をキャンセルしました。')).length).toBeGreaterThan(0);
@@ -932,7 +934,7 @@ describe('募集と応募', () => {
   });
 
   it('参加する側を、応募の状態で絞り込める', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: 'dev-user-a' });
 
     const section = await screen.findByRole('region', { name: '応募一覧' });
@@ -982,7 +984,7 @@ describe('募集と応募', () => {
   });
 
   it('承認済みの参加を、この画面からキャンセルできる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: 'dev-user-a' });
 
     const section = await screen.findByRole('region', { name: '応募一覧' });
@@ -1043,7 +1045,7 @@ describe('募集と応募', () => {
 
 describe('募集一覧からの削除（終わった募集）', () => {
   it('終わった募集だけに「一覧から削除する」を出し、確認の後に一覧から消す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/activity', { userId: HOST });
 
     const section = await screen.findByRole('region', { name: '募集一覧' });
@@ -1079,7 +1081,7 @@ describe('募集一覧からの削除（終わった募集）', () => {
 
 describe('募集一覧からの削除（非表示になった募集）', () => {
   it('非表示になった募集にも「一覧から削除する」を出し、削除できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: HOST });
 
     const section = await screen.findByRole('region', { name: '募集一覧' });
@@ -1102,7 +1104,7 @@ describe('募集一覧からの削除（非表示になった募集）', () => {
 
 describe('過去の募集からの複製', () => {
   it('募集と応募の「複製して作る」から、日時のほかの項目を入れて募集作成を開く', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: HOST });
 
     const section = await screen.findByRole('region', { name: '募集一覧' });
@@ -1130,7 +1132,7 @@ describe('過去の募集からの複製', () => {
   });
 
   it('募集作成の画面で、主催した募集を選んで入れられる。非表示の募集は選べない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: HOST });
 
     const section = await screen.findByRole('region', { name: '過去の募集から作る' });
@@ -1210,7 +1212,7 @@ describe('応募者一覧（PC）', () => {
   it('1024px以上では、応募者を表で示し、表の中で承認できる', async () => {
     asPc();
     try {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
       const table = await screen.findByRole('table', { name: '応募者' });
@@ -1252,7 +1254,7 @@ describe('応募者一覧（PC）', () => {
 
 describe('通知一覧（SCR-012）', () => {
   it('自分の通知を新しい順に示し、開くと未読の数が消える', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/', { userId: 'dev-user-a' });
 
     const [nav] = await screen.findAllByRole('navigation', { name: '主な移動' });
@@ -1285,7 +1287,7 @@ describe('通知一覧（SCR-012）', () => {
   });
 
   it('承認の通知から募集詳細へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/notifications', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: '参加が承認されました。' }));
@@ -1296,7 +1298,7 @@ describe('通知一覧（SCR-012）', () => {
   });
 
   it('応募すると主催者に届き、通知から応募者一覧へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
     await user.click(await findFirstButton('応募する'));
 
@@ -1320,7 +1322,7 @@ describe('通知一覧（SCR-012）', () => {
 
 describe('ログイン（SCR-001）', () => {
   it('ダミーの利用者でログインすることを示し、送信すると元の画面に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/login?next=%2Factivity');
 
     expect(await screen.findByText(/ダミーの利用者でログインします/)).toBeInTheDocument();
@@ -1334,7 +1336,7 @@ describe('ログイン（SCR-001）', () => {
   });
 
   it('入力の形式が違う場合は、送らずに項目の近くに示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { session } = renderApp('/login');
 
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test');
@@ -1346,7 +1348,7 @@ describe('ログイン（SCR-001）', () => {
   });
 
   it('外部のサイトへの戻り先は受け付けず、ホームに戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/login?next=https%3A%2F%2Fexample.com%2F');
 
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');
@@ -1423,7 +1425,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   });
 
   it('年と月に合わせて日の選択肢を変え、なくなった日は選び直す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/signup');
 
     const day = await screen.findByLabelText('生年月日の日');
@@ -1437,7 +1439,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   });
 
   it('生年月日を選ばないと登録しない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/signup');
     await fillSignUp(user);
 
@@ -1453,7 +1455,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   it.skipIf(tokyoToday(new Date()).month === 12 && tokyoToday(new Date()).day === 31)(
     '20歳未満は登録しない',
     async () => {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       const { db } = renderApp('/signup');
       await fillSignUp(user);
       const users = db.users.length;
@@ -1467,7 +1469,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   );
 
   it('同意しないと登録しない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/signup');
     await fillSignUp(user);
     await user.click(
@@ -1485,7 +1487,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
   });
 
   it('登録 → 認証 → プロフィール入力へ進む', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { session } = renderApp('/signup');
     await fillSignUp(user);
 
@@ -1520,7 +1522,7 @@ describe('新規登録（SCR-002）とメール認証（SCR-003）', () => {
 
 describe('プロフィール登録・編集（SCR-014）', () => {
   it('ログインした後、プロフィールが未登録なら入力画面へ移り、保存すると元の画面に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp('/login?next=%2Factivity');
     await screen.findByRole('heading', { level: 1, name: 'ログイン' });
 
@@ -1544,7 +1546,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
   });
 
   it('登録 → 認証 → プロフィール入力 → ホームまで通せる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/signup');
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');
     await user.type(screen.getByLabelText(/パスワード/), 'abcdefghij');
@@ -1571,7 +1573,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
   });
 
   it('入力の誤りを、項目の近くに示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/profile/edit', { userId: 'dev-user-no-profile' });
 
     await user.type(await screen.findByLabelText(/ニックネーム/), '   ');
@@ -1593,7 +1595,7 @@ describe('プロフィール登録・編集（SCR-014）', () => {
   });
 
   it('SCR-013 の「編集」から移り、今の内容を入れて始め、保存するとプロフィールに戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/profile', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: 'プロフィールを編集' }));
@@ -1605,13 +1607,13 @@ describe('プロフィール登録・編集（SCR-014）', () => {
     await user.click(screen.getByRole('button', { name: '保存する' }));
 
     expect(await findToast()).toHaveTextContent('プロフィールを保存しました。');
-    expect(screen.getByRole('heading', { level: 1, name: 'あおい2' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'あおい2' })).toBeInTheDocument();
   });
 });
 
 describe('サイクル1の流れ', () => {
   it('作成 → 探す → 詳細 → 応募 → 承認 → 住所 を通せる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp('/events/new', { userId: HOST });
 
     // 作成（利用者B）
@@ -1651,7 +1653,7 @@ describe('サイクル1の流れ', () => {
 
 describe('指摘の不具合', () => {
   it('1. 新規登録をやり直しても、別の利用者になり、募集を作成できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db, session } = renderApp('/signup');
     // 先に別の利用者が登録・認証を済ませている
     db.users.push({
@@ -1688,7 +1690,7 @@ describe('指摘の不具合', () => {
   });
 
   it('2. 募集と応募から開いた募集詳細は、募集と応募に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/activity', { userId: HOST });
 
     const section = await screen.findByRole('region', { name: '募集一覧' });
@@ -1704,7 +1706,7 @@ describe('指摘の不具合', () => {
     renderApp(`/events/${HOSTED_EVENT}`, { userId: HOST });
 
     // 前の画面がない（アドレスを直接開いた）ので、親の画面（募集一覧）に戻る
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.click(await screen.findByRole('button', { name: '募集一覧に戻る' }));
 
     expect(await screen.findByRole('link', { name: /はじめて歓迎/ })).toBeInTheDocument();
@@ -1712,7 +1714,7 @@ describe('指摘の不具合', () => {
   });
 
   it('3. 応募者一覧から開いたプロフィールに、応募者一覧へ戻るボタンがある', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await user.click(await screen.findByRole('link', { name: 'りく' }));
@@ -1750,7 +1752,7 @@ describe('年代・性別（ログインした人全員に公開）', () => {
   });
 
   it('性別は任意で、選んで保存できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/profile/edit', { userId: 'dev-member-13' });
 
     const group = await screen.findByRole('group', { name: /性別/ });
@@ -1790,7 +1792,7 @@ describe('年代・性別（ログインした人全員に公開）', () => {
 
 describe('募集の絞り込み（EVT-05）', () => {
   it('スマートフォンでは「条件」ボタンで開き、名古屋市の区で絞り込む', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
 
     await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' });
@@ -1812,7 +1814,7 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('受付の状態（受付中／満員）で絞り込む', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
 
     await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' });
@@ -1836,7 +1838,7 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('条件に合う募集がなければ、そう示して条件をクリアできる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/?city=nagoya&ward=naka');
 
     expect(
@@ -1850,7 +1852,7 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('始まりの日が終わりの日より後なら、誤りを示して探さない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
 
     await user.click(await screen.findByRole('button', { name: '条件' }));
@@ -1876,7 +1878,7 @@ describe('募集の絞り込み（EVT-05）', () => {
   });
 
   it('絞り込んだ一覧から詳細を開くと、同じ条件の一覧に戻れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/?city=nagoya&ward=nakamura');
 
     await user.click(await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' }));
@@ -1917,7 +1919,7 @@ describe('ヘッダーのニックネームと設定への入口', () => {
   });
 
   it('プロフィールを保存すると、ヘッダーのニックネームも変わる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/profile/edit', { userId: 'dev-user-a' });
 
     const nickname = await screen.findByLabelText(/ニックネーム/);
@@ -1931,7 +1933,7 @@ describe('ヘッダーのニックネームと設定への入口', () => {
   });
 
   it('本人のプロフィールの下に、設定への入口がある', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/profile', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: /^設定/ }));
@@ -1942,7 +1944,7 @@ describe('ヘッダーのニックネームと設定への入口', () => {
 
 describe('主催者に質問する（SCR-006）', () => {
   it('応募前でも質問を始められ、会話へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/events/dev-easy-morning', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('button', { name: '主催者に質問する' }));
@@ -1956,7 +1958,7 @@ describe('主催者に質問する（SCR-006）', () => {
   });
 
   it('すでに会話があれば、その会話を開く', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/events/dev-beginner-afternoon', { userId: 'dev-user-a' });
     const count = db.conversations.length;
 
@@ -1997,7 +1999,7 @@ describe('主催者に質問する（SCR-006）', () => {
 
 describe('主催者からの会話の開始（SCR-008）', () => {
   it('承認待ちの応募者と会話を始め、会話へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await user.click(await screen.findByRole('button', { name: 'りくさんと会話を始める' }));
@@ -2011,7 +2013,7 @@ describe('主催者からの会話の開始（SCR-008）', () => {
   });
 
   it('承認済みの人にも示し、却下した人には示さない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp(`/events/${HOSTED_EVENT}/applicants`, { userId: HOST });
 
     await screen.findByRole('region', { name: '定員と承認済みの数' });
@@ -2022,7 +2024,7 @@ describe('主催者からの会話の開始（SCR-008）', () => {
   });
 
   it('送信できる期間を過ぎた募集では、示さない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-b-ended/applicants', { userId: HOST });
 
     await screen.findByRole('region', { name: '定員と承認済みの数' });
@@ -2051,7 +2053,7 @@ describe('会話一覧（SCR-010）', () => {
   });
 
   it('スマートフォンでは、一覧と会話を別の画面にし、一覧へ戻れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: /はじめて歓迎/ }));
@@ -2065,7 +2067,7 @@ describe('会話一覧（SCR-010）', () => {
   it('PCでは、左に一覧、右に会話を示す', async () => {
     asPc();
     try {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       renderApp('/conversations', { userId: 'dev-user-a' });
 
       expect(await screen.findByText('左の一覧から、会話を選んでください。')).toBeInTheDocument();
@@ -2087,7 +2089,7 @@ describe('会話一覧（SCR-010）', () => {
 
 describe('会話（SCR-011）', () => {
   it('送信すると、自分のメッセージとして示し、入力を空にする', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
 
     const input = await screen.findByLabelText('メッセージ');
@@ -2100,7 +2102,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('送信中は二重に押せず、メッセージは1件だけ作る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let finish: () => void = () => undefined;
     const send = vi.fn<ConversationRepository['send']>();
     const { db, session } = renderApp('/conversations/dev-conv-question', {
@@ -2133,7 +2135,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('断られたら「送信できません」とだけ示し、入力を残す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', {
       userId: 'dev-user-a',
       conversations: {
@@ -2150,7 +2152,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('プロフィールが未登録で断られたら、登録を案内し、入力画面へ移れる（戻り先はこの会話）', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', {
       userId: 'dev-user-a',
       conversations: {
@@ -2173,7 +2175,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('会話の相手の名前から、相手のプロフィールを開ける', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'そら' });
@@ -2186,7 +2188,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('通信に失敗しても、入力を残す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', {
       userId: 'dev-user-a',
       conversations: { send: () => Promise.reject(new Error('通信の失敗')) },
@@ -2236,7 +2238,7 @@ describe('会話（SCR-011）', () => {
   });
 
   it('相手の名前からプロフィールへ移り、会話へ戻れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: 'そら' }));
@@ -2256,7 +2258,7 @@ describe('会話（SCR-011）', () => {
 
 describe('通しの流れ', () => {
   it('作成 → 探す → 詳細 → 応募 → 承認 → 住所 → 連絡', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp('/events/new', { userId: 'dev-user-b' });
     const nav = async () => {
       const [first] = await screen.findAllByRole('navigation', { name: '主な移動' });
@@ -2341,7 +2343,7 @@ describe('戻るボタン（docs/11の5-1）', () => {
   });
 
   it('前の画面がなければ、押すと親の画面へ移る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/dev-beginner-afternoon/applicants', { userId: 'dev-user-b' });
 
     await user.click(await screen.findByRole('button', { name: '募集詳細に戻る' }));
@@ -2352,7 +2354,7 @@ describe('戻るボタン（docs/11の5-1）', () => {
   });
 
   it('アプリの中で来た画面の名前を示し、その画面に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
 
     await user.click(await screen.findByRole('link', { name: 'はじめて歓迎！土曜の午後バレー' }));
@@ -2363,7 +2365,7 @@ describe('戻るボタン（docs/11の5-1）', () => {
   });
 
   it('入力中の募集作成では、「やめる」と同じ確認を出す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
 
     await user.type(await screen.findByLabelText(/タイトル/), '日曜の練習会');
@@ -2379,7 +2381,7 @@ describe('戻るボタン（docs/11の5-1）', () => {
 
 describe('ブロックと解除（SAFE-04・CND-06）', () => {
   it('相手のプロフィールで、影響を確かめてからブロックし、解除もできる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/users/dev-user-b', { userId: 'dev-user-a' });
 
     await chooseFromMenu(user, 'そらさんへの操作', 'ブロックする');
@@ -2392,7 +2394,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
 
     expect(await findToast()).toHaveTextContent('そらさんをブロックしました。');
     expect(db.blocks).toMatchObject([{ blockerId: 'dev-user-a', blockedId: 'dev-user-b' }]);
-    expect(screen.getByText('この相手をブロックしています。')).toBeInTheDocument();
+    expect(await screen.findByText('この相手をブロックしています。')).toBeInTheDocument();
 
     // ブロック中は、メニューに通報だけを出す
     await user.click(screen.getByRole('button', { name: 'そらさんへの操作' }));
@@ -2408,7 +2410,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   });
 
   it('ブロックの確認は、やめると何もしない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/users/dev-user-b', { userId: 'dev-user-a' });
 
     await chooseFromMenu(user, 'そらさんへの操作', 'ブロックする');
@@ -2428,7 +2430,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   it('ブロックされた側のプロフィールには、ブロックされたことを示さない', async () => {
     const { db } = renderApp('/users/dev-user-b', { userId: 'dev-user-a' });
     db.blocks.push({ blockerId: 'dev-user-b', blockedId: 'dev-user-a', createdAt: new Date() });
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('button', { name: 'そらさんへの操作' }));
     expect(screen.getByRole('button', { name: 'ブロックする' })).toBeInTheDocument();
@@ -2436,7 +2438,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   });
 
   it('会話からもブロックでき、その後は送信の代わりに解除の場所を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
 
     await chooseFromMenu(user, 'この会話の操作', 'ブロックする');
@@ -2462,7 +2464,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   });
 
   it('ブロックされた側が送信すると、「送信できません」とだけ示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
     db.blocks.push({ blockerId: 'dev-user-b', blockedId: 'dev-user-a', createdAt: new Date() });
 
@@ -2474,7 +2476,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   });
 
   it('ブロックされた側が応募すると、「応募できません」とだけ示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp(`/events/${HOSTED_EVENT}`, { userId: 'dev-user-a' });
     db.blocks.push({ blockerId: HOST, blockedId: 'dev-user-a', createdAt: new Date() });
 
@@ -2484,7 +2486,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
   });
 
   it('ブロックの間は、新しく質問を始められず、「送信できません」とだけ示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/events/dev-b-full', { userId: 'dev-user-a' });
     db.blocks.push({ blockerId: HOST, blockedId: 'dev-user-a', createdAt: new Date() });
 
@@ -2496,7 +2498,7 @@ describe('ブロックと解除（SAFE-04・CND-06）', () => {
 
 describe('回数の上限（MSG-05・SAFE-09）', () => {
   it('送信の上限に達したら、上限を示し、入力を残す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/conversations/dev-conv-question', { userId: 'dev-user-a' });
     for (let i = 0; i < 10; i += 1) {
       db.messages.push({
@@ -2520,7 +2522,7 @@ describe('回数の上限（MSG-05・SAFE-09）', () => {
   });
 
   it('新しい会話の上限に達したら、上限を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp('/events/dev-b-full', { userId: 'dev-user-a' });
     for (let i = 0; i < 10; i += 1) {
       db.conversations.push({
@@ -2546,7 +2548,7 @@ describe('回数の上限（MSG-05・SAFE-09）', () => {
 
 describe('「未読あり」（M-09）', () => {
   it('会話一覧に、相手から未読のメッセージがある会話だけ示し、開くと消える', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations', { userId: 'dev-user-a' });
 
     const list = await screen.findByRole('list', { name: '会話の一覧' });
@@ -2579,7 +2581,7 @@ describe('「未読あり」（M-09）', () => {
   });
 
   it('相手には、自分が読んだかどうかを示さない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser } = renderApp('/conversations/dev-conv-approved', {
       userId: 'dev-user-a',
     });

@@ -125,7 +125,7 @@ describe('絞り込みの「条件」', () => {
     ['選んだ条件を「すべて」に戻して探す', 'unselect'],
     ['一覧の上の「条件をクリア」', 'summary'],
   ])('%sで外すと、元の見た目に戻る', async (_, how) => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
     const initial = (await screen.findByRole('button', { name: '条件' })).className;
 
@@ -157,7 +157,7 @@ describe('絞り込みの「条件」', () => {
 
 describe('募集作成の説明のテンプレート', () => {
   it('ボタンで説明欄にテンプレートを入れ、その後も編集できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     const description = screen.getByLabelText(/^説明/);
@@ -170,7 +170,7 @@ describe('募集作成の説明のテンプレート', () => {
   });
 
   it('書いてある説明は消さず、末尾に加える', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/events/new', { userId: 'dev-user-a' });
     await screen.findByRole('heading', { level: 1, name: '募集を作る' });
     const description = screen.getByLabelText(/^説明/);

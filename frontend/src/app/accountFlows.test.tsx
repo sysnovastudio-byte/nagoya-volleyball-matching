@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe('パスワード再設定（SCR-004）', () => {
   it('ログインから申し込み、リンクを開いて新しいパスワードを設定する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { session } = renderApp('/login');
 
     await user.click(await screen.findByRole('link', { name: 'パスワードを忘れた場合' }));
@@ -73,7 +73,7 @@ describe('パスワード再設定（SCR-004）', () => {
   });
 
   it('ログイン中は、設定からパスワードを変更する。宛先は入力しない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { session } = renderApp('/settings', { userId: B });
 
     await user.click(await screen.findByRole('link', { name: /パスワードの変更/ }));
@@ -102,7 +102,7 @@ describe('パスワード再設定（SCR-004）', () => {
   });
 
   it('リンクを開いた後に期限が切れたら、変わっていないことを示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/password-reset/confirm?token=dev-reset-success', {
       auth: {
         verifyPasswordReset: () => Promise.resolve({ status: 'verified' }),
@@ -154,7 +154,7 @@ describe('認証メールの再送（AUTH-05、SCR-003）', () => {
   });
 
   it('期限切れのリンクから再送でき、再送した後に開発用のリンクを示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/auth/confirm?token=dev-verify-expired');
 
     expect(
@@ -171,7 +171,7 @@ describe('認証メールの再送（AUTH-05、SCR-003）', () => {
   });
 
   it('ログイン画面の「認証メールが届かない場合」から再送できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/login');
 
     await user.click(await screen.findByRole('link', { name: '認証メールが届かない場合' }));
@@ -203,7 +203,7 @@ describe('認証メールの再送（AUTH-05、SCR-003）', () => {
 
 describe('退会（SCR-017）', () => {
   it('設定から開き、説明を読み、パスワードを再入力して退会する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db, session } = renderApp('/settings', { userId: A });
 
     await user.click(await screen.findByRole('link', { name: /^退会/ }));
@@ -230,7 +230,7 @@ describe('退会（SCR-017）', () => {
   });
 
   it('退会した人は、相手の会話で「退会したユーザー」と示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { switchUser, router } = renderApp('/settings/withdraw', { userId: A });
 
     await user.type(await screen.findByLabelText(/パスワード/), 'password');
@@ -244,7 +244,7 @@ describe('退会（SCR-017）', () => {
   });
 
   it('パスワードが違えば、退会しない', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { session } = renderApp('/settings/withdraw', {
       userId: A,
       account: {
@@ -380,7 +380,7 @@ describe('利用規約（SCR-023）・プライバシーポリシー（SCR-024�
   });
 
   it('利用規約とプライバシーポリシーは、互いに移れる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/terms');
 
     await user.click(
