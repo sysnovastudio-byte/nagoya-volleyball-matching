@@ -93,7 +93,9 @@ function Conversation({ detail, onRefresh, onRead, onSent }: ConversationProps) 
   const { event, partner } = conversation;
   const partnerName = displayName(partner);
   // 自分が相手をブロックしているか。退会した相手は null（操作を出さない）
-  const block = useBlockState(partner.userId);
+  const blockState = useBlockState(partner.userId);
+  // 本物の窓口は相手が退会したかを調べないため、ここで退会した相手を外す
+  const block = partner.isWithdrawn ? { ...blockState, blockedByMe: null } : blockState;
   const readSeq = detail.messages.at(-1)?.seq;
   const { hasUnread } = conversation;
   // 呼び出し元で毎回作られる関数のため、効果の依存に含めない
