@@ -20,7 +20,7 @@ export default function DevBar() {
       <div className="mx-auto flex max-w-280 flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {followsRealAuth ? (
           <p>
-            開発用プロジェクトに接続中。まだつないでいない通知・通報などは、ダミーデータを表示中
+            開発用プロジェクトに接続中。まだつないでいない通知・管理などは、ダミーデータを表示中
           </p>
         ) : (
           <p>開発用のダミーデータを表示中</p>

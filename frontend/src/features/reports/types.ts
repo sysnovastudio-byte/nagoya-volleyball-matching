@@ -58,7 +58,7 @@ export type SubmitReportResult =
     };
 
 /**
- * 通報の窓口（SAFE-01〜03）。将来は docs/06の6-5の submit_report を呼ぶ実装に置き換える。
+ * 通報の窓口（SAFE-01〜03）。本物は docs/06の6-5の submit_report（supabaseReportRepository.ts）。
  * 通報する人は、常にログイン中の人。控え（通報時の内容）はDB側で作り、画面から渡さない。
  * 通報者が後から通報を確かめる画面は設けない（docs/10の6-6）。
  */
