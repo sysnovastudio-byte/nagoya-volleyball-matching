@@ -14,7 +14,7 @@ describe('開くときに読み込む画面', () => {
   });
 
   it('読み込めなければ、再読み込みを促し、ボタンで再読み込みする', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
 

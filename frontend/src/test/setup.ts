@@ -8,3 +8,5 @@ vi.stubGlobal('scrollTo', () => undefined);
 afterEach(() => {
   cleanup();
 });
+
+// 画面の試験の userEvent は setup({ delay: null }) で作る。1文字ごとに待たないため、重い画面でも時間切れにならない（docs/13 の8-1 の #9）

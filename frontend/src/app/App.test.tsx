@@ -75,7 +75,7 @@ function renderApp(path: string, repository = createRepository()) {
 
 describe('募集一覧', () => {
   it('募集を表示し、選ぶと詳細へ移動する', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/');
 
     const link = await screen.findByRole('link', { name: EVENT.title });
@@ -99,7 +99,7 @@ describe('募集一覧', () => {
   });
 
   it('失敗した場合は、やり直せる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const list = vi
       .fn<EventRepository['listEvents']>()
       .mockRejectedValueOnce(new Error('失敗'))
@@ -113,7 +113,7 @@ describe('募集一覧', () => {
   });
 
   it('1ページ10件で分け、ページを選ぶと条件を残したまま次のページを読み込む', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const next = { ...EVENT, id: 'event-2', title: '2ページ目の募集' };
     const list = vi
       .fn<EventRepository['listEvents']>()
@@ -255,7 +255,7 @@ describe('本番用のビルドの認証', () => {
   }
 
   it('ログインは「接続していません」になる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderWithoutAuth('/login');
 
     await user.type(await screen.findByLabelText(/メールアドレス/), 'test@example.com');

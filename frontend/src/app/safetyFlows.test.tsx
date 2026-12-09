@@ -10,7 +10,7 @@ const ADMIN = 'dev-admin';
 
 describe('通報（SCR-019、SAFE-01〜03）', () => {
   it('プロフィールの「…」から通報し、受け付けたら元の画面に戻る', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db, router } = renderApp(`/users/${B}`, { userId: A });
 
     await user.click(await screen.findByRole('button', { name: 'そらさんへの操作' }));
@@ -40,7 +40,7 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
   });
 
   it('同じ対象への、対応が終わっていない通報があれば、受け付け済みと示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp(`/report/user/${B}`, { userId: A });
     const [seed] = db.reports;
     if (!seed) throw new Error('通報のダミーがありません');
@@ -64,7 +64,7 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
   });
 
   it('補足は500文字まで', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp(`/report/user/${B}`, { userId: A });
 
     await user.click(await screen.findByRole('radio', { name: 'その他' }));
@@ -77,7 +77,7 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
   });
 
   it('24時間に10件を超えると、上限を示す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db } = renderApp(`/report/user/${B}`, { userId: A });
     for (let index = 0; index < 10; index += 1) {
       db.reports.push({
@@ -107,7 +107,7 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
   });
 
   it('会話の「…」から、相手のメッセージだけを選んで通報できる', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { db, router } = renderApp('/conversations/dev-conv-question', { userId: A });
 
     await chooseFromMenu(user, 'この会話の操作', 'メッセージを通報する');
@@ -130,7 +130,7 @@ describe('通報（SCR-019、SAFE-01〜03）', () => {
   });
 
   it('選ぶのをやめると、通報の入口を消す', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderApp('/conversations/dev-conv-question', { userId: A });
 
     await chooseFromMenu(user, 'この会話の操作', 'メッセージを通報する');
