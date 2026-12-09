@@ -30,6 +30,7 @@ import { NotificationRepositoryContext } from '../features/notifications/reposit
 import { ProfileRepositoryContext } from '../features/profiles/repositoryContext';
 import { ReportRepositoryContext } from '../features/reports/repositoryContext';
 import { BlockRepositoryContext } from '../features/safety/repositoryContext';
+import type { BlockRepository } from '../features/safety/types';
 
 /** 【テスト専用】開発用の窓口を、テストごとの新しいデータとログイン状態でつなぐ。 */
 export function renderApp(
@@ -42,6 +43,7 @@ export function renderApp(
     conversations,
     auth,
     account,
+    blocks,
   }: {
     userId?: string | null;
     /** 管理者（ダミー）の多要素認証 */
@@ -51,6 +53,7 @@ export function renderApp(
     conversations?: Partial<ConversationRepository>;
     auth?: Partial<AuthRepository>;
     account?: Partial<AccountRepository>;
+    blocks?: Partial<BlockRepository>;
   } = {},
 ) {
   const db = createDevDatabase(new Date());
@@ -76,7 +79,9 @@ export function renderApp(
               <NotificationRepositoryContext
                 value={createDevNotificationRepository({ db, session })}
               >
-                <BlockRepositoryContext value={createDevBlockRepository({ db, session })}>
+                <BlockRepositoryContext
+                  value={{ ...createDevBlockRepository({ db, session }), ...blocks }}
+                >
                   <ReportRepositoryContext value={createDevReportRepository({ db, session })}>
                     <AdminRepositoryContext value={createDevAdminRepository({ db, session })}>
                       <AccountRepositoryContext value={accountRepository}>

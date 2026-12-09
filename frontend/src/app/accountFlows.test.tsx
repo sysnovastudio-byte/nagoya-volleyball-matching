@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findDevUser } from '../dev/devDatabase';
@@ -231,7 +231,12 @@ describe('退会（SCR-017）', () => {
 
   it('退会した人は、相手の会話で「退会したユーザー」と示す', async () => {
     const user = userEvent.setup({ delay: null });
-    const { switchUser, router } = renderApp('/settings/withdraw', { userId: A });
+    // 本物の窓口は、退会した相手にも状態を返す
+    const getBlockState = vi.fn(() => Promise.resolve({ blockedByMe: false }));
+    const { switchUser, router } = renderApp('/settings/withdraw', {
+      userId: A,
+      blocks: { getBlockState },
+    });
 
     await user.type(await screen.findByLabelText(/パスワード/), 'password');
     await user.click(screen.getByRole('button', { name: '退会する' }));
@@ -240,7 +245,16 @@ describe('退会（SCR-017）', () => {
     switchUser(B);
     await act(() => router.navigate('/conversations'));
     const conversations = await screen.findByRole('list', { name: '会話の一覧' });
-    expect(within(conversations).getAllByText('退会したユーザー').length).toBeGreaterThan(0);
+    const [first] = within(conversations).getAllByText('退会したユーザー');
+    expect(first).toBeDefined();
+
+    // 会話を開いても、退会した相手はブロックできない
+    await user.click(first as HTMLElement);
+    await screen.findByRole('heading', { level: 1, name: '退会したユーザー' });
+    await waitFor(() => expect(getBlockState).toHaveBeenCalled());
+    await user.click(screen.getByRole('button', { name: 'この会話の操作' }));
+    expect(screen.getByRole('button', { name: 'メッセージを通報する' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ブロックする' })).not.toBeInTheDocument();
   });
 
   it('パスワードが違えば、退会しない', async () => {
