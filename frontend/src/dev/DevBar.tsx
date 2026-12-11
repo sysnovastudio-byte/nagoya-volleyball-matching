@@ -18,11 +18,7 @@ export default function DevBar() {
   return (
     <div className="bg-ink px-4 py-1.5 text-white">
       <div className="mx-auto flex max-w-280 flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        {followsRealAuth ? (
-          <p>開発用プロジェクトに接続中。まだつないでいない退会などは、ダミーデータを表示中</p>
-        ) : (
-          <p>開発用のダミーデータを表示中</p>
-        )}
+        {followsRealAuth ? <p>開発用プロジェクトに接続中</p> : <p>開発用のダミーデータを表示中</p>}
         {!followsRealAuth && (
           <label className="flex flex-wrap items-center gap-2">
             <span>表示する利用者</span>
