@@ -19,6 +19,14 @@ export type NotificationType =
   /** 管理者による非表示（NTF-04）。承認待ち・承認済みの人と主催者へ */
   | 'event_hidden';
 
+/**
+ * 通知に出す応募した人。get_my_notifications はニックネームと退会したかだけを返すため、名前だけの形にする
+ * （会話の相手の ConversationPartner と同じ）
+ */
+export type NotificationApplicant =
+  | Pick<Extract<PublicProfile, { isWithdrawn: false }>, 'userId' | 'isWithdrawn' | 'nickname'>
+  | Extract<PublicProfile, { isWithdrawn: true }>;
+
 /** 通知に出す募集。非表示の募集は開催日時だけ（docs/11の4-4）。 */
 export type NotificationEvent =
   | { hidden: false; id: string; title: string; startsAt: string; endsAt: string }
@@ -36,14 +44,14 @@ export interface NotificationItem {
    * 応募した人・キャンセルした人。主催者への通知（応募・キャンセル）だけに入れ、ほかは null。
    * 主催者は応募者一覧で同じ人を見られるため、新しく見せる情報はない
    */
-  applicant: PublicProfile | null;
+  applicant: NotificationApplicant | null;
   createdAt: string;
   read: boolean;
 }
 
 /**
- * 通知の窓口。将来は notifications の読み取り（本人だけ、RLS）と、
- * docs/06の6-5の mark_notifications_read を呼ぶ実装に置き換える。
+ * 通知の窓口。本物は get_my_notifications・count_unread_notifications・mark_notifications_read・
+ * delete_notification（supabaseNotificationRepository.ts）。
  * 受け取る人は、窓口が内部でログイン状態から決める。画面から自分のIDを渡さない。
  */
 export interface NotificationRepository {
@@ -51,7 +59,10 @@ export interface NotificationRepository {
   listMine(): Promise<NotificationItem[]>;
   /** 自分の未読の数。主な移動に示す */
   countUnread(): Promise<number>;
-  /** 自分の通知を既読にする。他人の通知のIDは無視する */
+  /**
+   * 自分の通知を既読にする。他人の通知のIDは無視する。
+   * 本物の mark_notifications_read は ID を受け取らず、自分の未読をすべて既読にする（一覧は全件を示すため、ほぼ同じ）
+   */
   markRead(notificationIds: string[]): Promise<void>;
   /**
    * 自分の通知を削除する（2026-11-30 ユーザーの決定）。本番は delete_notification（docs/13の PR 7）。
