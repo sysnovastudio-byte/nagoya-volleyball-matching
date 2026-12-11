@@ -131,7 +131,7 @@ create function private.get_withdrawal_check()
   stable
   security definer
   set search_path = ''
-as $
+as $$
 declare
   v_uid uuid := auth.uid();
   v_user public.users;
@@ -175,7 +175,7 @@ begin
       and e.status = 'open' and e.hidden_at is null and v_now < e.starts_at
   );
 end;
-$;
+$$;
 
 revoke all on function private.get_withdrawal_check() from public, anon, authenticated, service_role;
 grant execute on function private.get_withdrawal_check() to authenticated;
@@ -186,9 +186,9 @@ create function public.get_withdrawal_check()
   stable
   security invoker
   set search_path = ''
-as $
+as $$
   select private.get_withdrawal_check();
-$;
+$$;
 
 revoke all on function public.get_withdrawal_check() from public, anon, authenticated, service_role;
 grant execute on function public.get_withdrawal_check() to authenticated;

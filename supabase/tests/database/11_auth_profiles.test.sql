@@ -91,7 +91,7 @@ select set_eq(
            ('delete_notification'),
            ('submit_report'), ('admin_list_reports'), ('admin_get_report'), ('admin_get_reported_profile'),
            ('admin_get_event'), ('admin_update_report_status'), ('admin_search_users'), ('admin_get_user'),
-           ('admin_suspend_user'), ('admin_unsuspend_user'), ('admin_hide_event'), ('get_withdrawal_check')$,
+           ('admin_suspend_user'), ('admin_unsuspend_user'), ('admin_hide_event'), ('get_withdrawal_check')$$,
   'authenticated が実行できる private の関数は、処理本体と RLS・Storage の判定だけ'
 );
 select set_eq(
@@ -137,7 +137,7 @@ select set_eq(
            ('submit_report', false), ('admin_list_reports', false), ('admin_get_report', false),
            ('admin_get_reported_profile', false), ('admin_get_event', false), ('admin_update_report_status', false),
            ('admin_search_users', false), ('admin_get_user', false), ('admin_suspend_user', false),
-           ('admin_unsuspend_user', false), ('admin_hide_event', false), ('get_withdrawal_check', false)$,
+           ('admin_unsuspend_user', false), ('admin_hide_event', false), ('get_withdrawal_check', false)$$,
   'authenticated が実行できる public の関数は入口だけで、SECURITY INVOKER'
 );
 select ok(
