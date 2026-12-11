@@ -1,4 +1,5 @@
-# 画面（frontend）の確認：PR ごとに `npm run check`（整形・lint・型・試験・ビルド・ダミーが本番用に残らないこと）を動かす
+# 画面（frontend）の確認：PR ごとに `npm run check`（整形・lint・型・試験・ビルド・ダミーが本番用に残らないこと）と、
+# Playwright の主要な流れ（`npm run e2e`）を動かす
 # 【2026-12-09 ユーザーの指示】変えたファイルに関係なく、すべての PR で動かす。
 # 秘密の値は使わない（.env.local がないため、ビルドは「接続していない」実装になる。試験は常にダミー。docs/13 の4-2）。
 name: 画面の確認
@@ -32,3 +33,23 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run check
+
+  # 主要な流れ（docs/08 の5章）をブラウザで通す。ダミーのデータで動かし、Supabase にはつながない
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
