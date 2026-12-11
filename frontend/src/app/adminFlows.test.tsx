@@ -39,6 +39,44 @@ describe('管理の画面の入口（docs/11の4-1）', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '通報管理' })).toBeInTheDocument();
   });
 
+  it('案内から認証アプリの数字を確かめると、管理の画面を開ける', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderApp('/admin/reports', { userId: ADMIN, mfaVerified: false });
+
+    await user.click(await screen.findByRole('link', { name: '認証アプリで確かめる' }));
+    const input = await screen.findByLabelText(/6桁の数字/);
+    await user.type(input, '123456');
+    await user.click(screen.getByRole('button', { name: '確かめる' }));
+    expect(await screen.findByText(/数字が違うか、期限が切れています/)).toBeInTheDocument();
+
+    await user.clear(input);
+    // ダミーでは 000000 を正しい数字とする
+    await user.type(input, '000000');
+    await user.click(screen.getByRole('button', { name: '確かめる' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '通報管理' })).toBeInTheDocument();
+  });
+
+  it('プロフィールのないアカウントは、認証アプリを登録できる（管理者の付け方の手順2）', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderApp('/settings/mfa', { userId: 'dev-user-no-profile' });
+
+    await user.click(await screen.findByRole('button', { name: '認証アプリを登録する' }));
+    expect(
+      await screen.findByRole('img', { name: '認証アプリに読み込ませる QR コード' }),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/6桁の数字/), '000000');
+    await user.click(screen.getByRole('button', { name: '確かめる' }));
+    expect(await screen.findByText('認証アプリを確かめました')).toBeInTheDocument();
+  });
+
+  it('プロフィールのある一般の利用者には、認証アプリの画面を示さない', async () => {
+    renderApp('/settings/mfa', { userId: A });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'ページが見つかりません' }),
+    ).toBeInTheDocument();
+  });
+
   it('一般の利用者には、管理の画面があることを示さない', async () => {
     renderApp('/admin/users', { userId: A });
 

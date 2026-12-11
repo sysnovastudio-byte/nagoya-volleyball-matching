@@ -97,4 +97,17 @@ export interface AuthRepository {
    */
   updatePassword(input: { password: string }): Promise<UpdatePasswordResult>;
   signOut(): Promise<void>;
+  /** 確認まで済んだ認証アプリ（TOTP）の ID。ない・未ログインは null（docs/11の4-1） */
+  getTotpFactorId(): Promise<string | null>;
+  /** 認証アプリを登録する。確認していない登録は消してから作る */
+  enrollTotp(): Promise<TotpEnrollment>;
+  /** 認証アプリの6桁の数字を確かめる。確かめたら多要素認証済み（aal2）のセッションになる */
+  verifyTotp(factorId: string, code: string): Promise<'verified' | 'invalidCode'>;
+}
+
+/** 認証アプリの登録。qrCode は認証アプリに読み込ませる画像（data URL）、secret は手で入れる場合の鍵 */
+export interface TotpEnrollment {
+  factorId: string;
+  qrCode: string;
+  secret: string;
 }

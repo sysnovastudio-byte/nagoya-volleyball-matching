@@ -100,6 +100,13 @@ export const appRoutes = createRoutesFromElements(
           Component: (await import('../features/account/WithdrawalPage')).WithdrawalPage,
         })}
       />
+      {/* 認証アプリの登録と確認（docs/11の4-1）。管理者と、管理者にするプロフィールのないアカウントだけ */}
+      <Route
+        path="settings/mfa"
+        lazy={async () => ({
+          Component: (await import('../features/admin/MfaPage')).MfaPage,
+        })}
+      />
       {/* 管理の画面（SCR-021・022）。入口は設定だけ（docs/11の4-1）。権限は窓口が確かめる */}
       <Route
         path="admin"

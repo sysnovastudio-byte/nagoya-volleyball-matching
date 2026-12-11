@@ -129,7 +129,7 @@ export type SuspendResult =
 export type ReportStatusChange = Exclude<ReportStatus, 'open'>;
 
 /**
- * 管理の窓口（SAFE-05〜07・CND-07）。将来は docs/06の6-5の admin_* を呼ぶ実装に置き換える。
+ * 管理の窓口（SAFE-05〜07・CND-07）。本物は docs/06の6-5の admin_*（supabaseAdminRepository.ts）。
  * 操作する管理者は、常にログイン中の人。管理者であることと多要素認証は、窓口が毎回確かめる。
  * メールアドレス・住所・参加者の一覧・ブロックの情報は返さない（docs/11の4-1）。
  */

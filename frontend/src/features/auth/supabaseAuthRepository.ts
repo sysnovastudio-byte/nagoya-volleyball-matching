@@ -199,5 +199,36 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
     },
+
+    getTotpFactorId: async () => {
+      const { data, error } = await client.auth.mfa.listFactors();
+      if (error) throw error;
+      // totp は確認まで済んだものだけ
+      return data.totp[0]?.id ?? null;
+    },
+
+    enrollTotp: async () => {
+      const listed = await client.auth.mfa.listFactors();
+      if (listed.error) throw listed.error;
+      // 途中でやめた登録が残っていると、新しく作れないことがあるため消す
+      for (const factor of listed.data.all) {
+        if (factor.factor_type === 'totp' && factor.status === 'unverified') {
+          const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
+          if (error) throw error;
+        }
+      }
+      const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp' });
+      if (error) throw error;
+      return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+    },
+
+    verifyTotp: async (factorId, code) => {
+      const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+      if (!error) return 'verified';
+      // 数字の誤り・期限切れ（Supabase Auth のエラーコード）
+      if (error.code === 'mfa_verification_failed' || error.code === 'mfa_challenge_expired')
+        return 'invalidCode';
+      throw error;
+    },
   };
 }

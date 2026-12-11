@@ -8,7 +8,7 @@ import type {
 } from './types';
 
 // 理由の値の名前の違い（docs/12 の3章。DB は supabase/schemas/70_reports_admin.sql の is_report_reason）
-const DB_REASONS: Record<ReportReason, string> = {
+export const DB_REASONS: Record<ReportReason, string> = {
   harassment: 'harassment',
   solicitation: 'solicitation',
   falseInformation: 'false_information',

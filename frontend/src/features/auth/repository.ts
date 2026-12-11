@@ -29,6 +29,9 @@ export const notConnectedAuthRepository: AuthRepository = {
   verifyPasswordReset: notConnected,
   updatePassword: notConnected,
   signOut: notConnected,
+  getTotpFactorId: notConnected,
+  enrollTotp: notConnected,
+  verifyTotp: notConnected,
 };
 
 /**
@@ -63,6 +66,9 @@ function createRepository(): AuthRepository {
       verifyPasswordReset: async (token) => (await repository()).verifyPasswordReset(token),
       updatePassword: async (input) => (await repository()).updatePassword(input),
       signOut: async () => (await repository()).signOut(),
+      getTotpFactorId: async () => (await repository()).getTotpFactorId(),
+      enrollTotp: async () => (await repository()).enrollTotp(),
+      verifyTotp: async (factorId, code) => (await repository()).verifyTotp(factorId, code),
     };
   }
   return supabase ? createSupabaseAuthRepository(supabase) : notConnectedAuthRepository;

@@ -41,12 +41,7 @@ function MfaRequired() {
   return (
     <StatusMessage title="多要素認証が必要です" headingLevel="h1">
       <p>管理の画面を開くには、認証アプリでの確認（多要素認証）が必要です。</p>
-      {import.meta.env.DEV && (
-        <p className="text-sub">開発中は、開発用の帯で「多要素認証」を「済」にしてください。</p>
-      )}
-      <ButtonLink to="/settings" variant="secondary">
-        設定へ
-      </ButtonLink>
+      <ButtonLink to="/settings/mfa">認証アプリで確かめる</ButtonLink>
     </StatusMessage>
   );
 }
