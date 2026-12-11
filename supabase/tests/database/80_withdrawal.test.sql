@@ -167,6 +167,33 @@ values (pg_temp.uid(2), 'event_cancelled', pg_temp.eid(1), 'test:p');
 
 
 -- ---------------------------------------------------------------------
+-- 退会の画面の事前確認（get_withdrawal_check。docs/13 の8-1 の #1）：本人だけ。withdraw_user と同じ条件で数える
+-- ---------------------------------------------------------------------
+set local role authenticated;
+select pg_temp.as_user(2);
+select is(public.get_withdrawal_check(),
+  '{"status": "available", "approved_participations": 1, "pending_applications": 1}'::jsonb,
+  '参加者：開催前の承認済み1件・承認待ち1件を数え、終わった募集の参加は数えない');
+select pg_temp.as_user(1);
+select is(public.get_withdrawal_check() ->> 'status', 'hosting_upcoming', '開催前の募集の主催者は退会できない');
+select is((select array_agg(x ->> 'id' order by ord) from jsonb_array_elements(public.get_withdrawal_check() -> 'events')
+  with ordinality as t(x, ord)), array[pg_temp.eid(1)::text, pg_temp.eid(3)::text],
+  '退会を止めている募集は、開催前のものだけを開始の順に返す（終わった・非表示の募集は含めない）');
+select pg_temp.as_user(5);
+select is(public.get_withdrawal_check(), '{"status": "unavailable", "reason": "suspended"}'::jsonb,
+  '利用停止中の人は自分で退会できない（M-06）');
+select pg_temp.as_user(6, 'aal2');
+select is(public.get_withdrawal_check(), '{"status": "unavailable", "reason": "admin"}'::jsonb,
+  '管理者は退会できない');
+select set_config('request.jwt.claims', '{"role": "authenticated"}', true);
+select throws_ok('select public.get_withdrawal_check()', 'P0001', 'auth_required', '未ログインは確かめられない');
+reset role;
+set local role anon;
+select throws_ok('select public.get_withdrawal_check()', '42501', null, 'anon は呼べない');
+reset role;
+
+
+-- ---------------------------------------------------------------------
 -- 権限：本人を含め、利用者・未ログインはサーバー専用の関数を呼べない（本人以外を退会させられない）
 -- ---------------------------------------------------------------------
 select pg_temp.as_user(3);
@@ -351,10 +378,25 @@ insert into private.reports (id, reporter_id, subject_user_id, reported_user_id,
   ('dddddddd-0000-4000-8000-000000000003', pg_temp.uid(10), pg_temp.uid(1), pg_temp.uid(1), 'other', '補足', 'open',
    '{"kind":"user"}', 1, null, null, now() - interval '800 days');
 
+-- 同意の記録：P は退会から366日、K は364日とする
+update public.users set withdrawn_at = now() - interval '366 days' where id = pg_temp.uid(2);
+update public.users set withdrawn_at = now() - interval '364 days' where id = pg_temp.uid(7);
+select ok((select count(*) from private.user_agreements where user_id = pg_temp.uid(2)) > 0,
+  '同意の記録：消す前に、退会から1年を過ぎた人の記録がある');
+select set_config('test.agreements',
+  (select count(*) from private.user_agreements where user_id = pg_temp.uid(2))::text, true);
+
 set local role service_role;
-select is(public.purge_expired(), '{"notifications": 1, "reports": 1, "hidden_event_photos": 1}'::jsonb,
-  '期限を過ぎたものだけを消す（件数）');
+select is(public.purge_expired(), jsonb_build_object('notifications', 1, 'reports', 1, 'hidden_event_photos', 1,
+  'agreements', current_setting('test.agreements')::int), '期限を過ぎたものだけを消す（件数）');
 reset role;
+
+select is((select count(*)::int from private.user_agreements where user_id = pg_temp.uid(2)), 0,
+  '同意の記録：退会から1年を過ぎた人の記録が消える');
+select ok((select count(*) from private.user_agreements where user_id = pg_temp.uid(7)) > 0,
+  '同意の記録：退会から364日の人の記録は残る');
+select ok((select count(*) from private.user_agreements where user_id = pg_temp.uid(3)) > 0,
+  '同意の記録：退会していない人の記録は消えない');
 
 select is((select array_agg(dedupe_key order by dedupe_key) from public.notifications where dedupe_key like 'test:%'),
   array['test:89'], '通知：作成から90日を過ぎたものだけ消え、89日のものは残る');

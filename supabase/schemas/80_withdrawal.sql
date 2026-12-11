@@ -118,6 +118,83 @@ grant execute on function public.request_withdrawal(uuid) to service_role;
 
 
 -- ---------------------------------------------------------------------
+-- get_withdrawal_check（docs/13 の8-1 の #1【2026-12-04 ユーザーの決定】。名前は案）：本人。退会の画面を開いたときの確認。
+-- 表示のためのもので、退会の時に request_withdrawal がもう一度確かめる。withdraw_user と同じ条件で数える。
+-- - 管理者は unavailable（admin）、利用停止中は unavailable（suspended。問い合わせで受け付ける。M-06）
+-- - 主催する開催開始前の募集（中止・非表示を除く）があれば hosting_upcoming と、その募集（開始の順）
+-- - それ以外は available と、取り消す開催前の参加（承認済み）・応募（承認待ち）の件数
+-- 未ログインは auth_required、退会の手続き中・退会済みは not_allowed。同意の版は求めない（退会はできる。DB-18）
+-- ---------------------------------------------------------------------
+create function private.get_withdrawal_check()
+  returns jsonb
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+as $
+declare
+  v_uid uuid := auth.uid();
+  v_user public.users;
+  v_now timestamptz := private.clock_now();
+  v_events jsonb;
+begin
+  if v_uid is null then
+    raise exception using errcode = 'P0001', message = 'auth_required';
+  end if;
+  select * into v_user from public.users as u where u.id = v_uid;
+  if not found or v_user.status not in ('active', 'suspended') then
+    raise exception using errcode = 'P0001', message = 'not_allowed';
+  end if;
+  if v_user.role <> 'user' then
+    return jsonb_build_object('status', 'unavailable', 'reason', 'admin');
+  end if;
+  if v_user.status = 'suspended' then
+    return jsonb_build_object('status', 'unavailable', 'reason', 'suspended');
+  end if;
+
+  select jsonb_agg(
+    jsonb_build_object('id', e.id, 'title', e.title, 'starts_at', e.starts_at, 'ends_at', e.ends_at)
+    order by e.starts_at, e.id
+  )
+  into v_events
+  from public.events as e
+  where e.host_id = v_uid and e.status = 'open' and e.hidden_at is null and v_now < e.starts_at;
+  if v_events is not null then
+    return jsonb_build_object('status', 'hosting_upcoming', 'events', v_events);
+  end if;
+
+  return (
+    select jsonb_build_object(
+      'status', 'available',
+      'approved_participations', count(*) filter (where ep.status = 'approved'),
+      'pending_applications', count(*) filter (where ep.status = 'pending')
+    )
+    from public.event_participants as ep
+    join public.events as e on e.id = ep.event_id
+    where ep.user_id = v_uid and ep.status in ('pending', 'approved')
+      and e.status = 'open' and e.hidden_at is null and v_now < e.starts_at
+  );
+end;
+$;
+
+revoke all on function private.get_withdrawal_check() from public, anon, authenticated, service_role;
+grant execute on function private.get_withdrawal_check() to authenticated;
+
+create function public.get_withdrawal_check()
+  returns jsonb
+  language sql
+  stable
+  security invoker
+  set search_path = ''
+as $
+  select private.get_withdrawal_check();
+$;
+
+revoke all on function public.get_withdrawal_check() from public, anon, authenticated, service_role;
+grant execute on function public.get_withdrawal_check() to authenticated;
+
+
+-- ---------------------------------------------------------------------
 -- start_withdrawal_by_operator（14-5・14-7、M-06）：運営者だけ。Data API の入口を作らず、どのロールにも実行を許さない。
 -- 運営者が本人確認のうえ、DB の管理操作（SQL）で実行する。利用中・利用停止中の一般ユーザーを受け付ける。
 -- 以後の段階（写真のファイル・認証アカウント）は、保守のスクリプトが止まった退会として続ける
@@ -279,6 +356,7 @@ grant execute on function public.list_stalled_withdrawals() to service_role;
 -- - 通知：作成から90日（本人が削除したかによらない）
 -- - 通報：対応が終わってから1年。控え・補足・対応の記録を空にし、redacted_at を設定する（行は残す）
 -- - 非表示の募集の写真：非表示から1年。記録を消す（ファイルは記録のないファイルとして保守のスクリプトが消す）
+-- - 規約等への同意の記録：退会（withdrawn_at）から1年。行を消す（5-15、docs/13 の8-1 の #2）
 -- 削除を止める記録（retention_holds）は MVP にない（14-6、DB-23）
 -- ---------------------------------------------------------------------
 create function private.purge_expired()
@@ -292,6 +370,7 @@ declare
   v_notifications integer;
   v_reports integer;
   v_photos integer;
+  v_agreements integer;
 begin
   delete from public.notifications where created_at < now() - interval '90 days';
   get diagnostics v_notifications = row_count;
@@ -306,8 +385,14 @@ begin
     where e.id = p.event_id and e.hidden_at < now() - interval '1 year';
   get diagnostics v_photos = row_count;
 
+  delete from private.user_agreements as a
+    using public.users as u
+    where u.id = a.user_id and u.status = 'withdrawn' and u.withdrawn_at < now() - interval '1 year';
+  get diagnostics v_agreements = row_count;
+
   return jsonb_build_object(
-    'notifications', v_notifications, 'reports', v_reports, 'hidden_event_photos', v_photos
+    'notifications', v_notifications, 'reports', v_reports, 'hidden_event_photos', v_photos,
+    'agreements', v_agreements
   );
 end;
 $$;
