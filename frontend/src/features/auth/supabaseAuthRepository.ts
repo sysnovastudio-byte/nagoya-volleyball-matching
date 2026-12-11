@@ -1,5 +1,11 @@
 import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
-import type { AgreementDocument, AuthRepository, EmailLinkResult, Viewer } from './types';
+import {
+  BotCheckFailedError,
+  type AgreementDocument,
+  type AuthRepository,
+  type EmailLinkResult,
+  type Viewer,
+} from './types';
 
 /** 画面のメールのリンクの行き先。Supabase の「Redirect URLs」に、この形を許可しておく。 */
 export const EMAIL_CONFIRM_PATH = '/auth/confirm';
@@ -15,6 +21,12 @@ const INVALID_INPUT_CODES = new Set([
 
 /** メールの送信の回数の制限。登録の有無を見分けられないよう、受け付けた扱いにする（types.ts の EmailRequestResult）。 */
 const RATE_LIMIT_CODES = new Set(['over_email_send_rate_limit', 'over_request_rate_limit']);
+
+/** Bot対策の確認の失敗（CAPTCHA 保護）は、画面が確認をやり直せるよう別の例外にする。 */
+function rethrow(error: AuthError): never {
+  if (error.code === 'captcha_failed') throw new BotCheckFailedError();
+  throw error;
+}
 
 function isInvalidInput(error: AuthError) {
   return error.code !== undefined && INVALID_INPUT_CODES.has(error.code);
@@ -98,8 +110,12 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
       };
     },
 
-    signIn: async ({ email, password }) => {
-      const { error } = await client.auth.signInWithPassword({ email, password });
+    signIn: async ({ email, password, captchaToken }) => {
+      const { error } = await client.auth.signInWithPassword({
+        email,
+        password,
+        options: { captchaToken },
+      });
       if (!error) return { status: 'signedIn' };
       // 未認証も同じ理由にまとめる（docs/07 の3章）
       if (
@@ -109,10 +125,10 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
       ) {
         return { status: 'rejected', reason: 'invalidCredentials' };
       }
-      throw error;
+      return rethrow(error);
     },
 
-    signUp: async ({ email, password, birthdate, agreements }) => {
+    signUp: async ({ email, password, birthdate, agreements, captchaToken }) => {
       const versions: Partial<Record<AgreementDocument, string>> = {};
       for (const { document, version } of agreements) versions[document] = version;
       const { error } = await client.auth.signUp({
@@ -120,6 +136,7 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
         password,
         options: {
           emailRedirectTo: redirect(EMAIL_CONFIRM_PATH),
+          captchaToken,
           // 登録のトリガーが1度だけ読む（handle_new_user）
           data: { birthdate, agreements: versions },
         },
@@ -127,7 +144,7 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
       if (!error) return { status: 'confirmationSent' };
       const reason = signUpRejection(error);
       if (reason) return { status: 'rejected', reason };
-      throw error;
+      return rethrow(error);
     },
 
     verifyEmail: async (code) => {
@@ -135,37 +152,40 @@ export function createSupabaseAuthRepository(client: SupabaseClient): AuthReposi
       return error ? linkRejection(error) : { status: 'verified' };
     },
 
-    resendVerification: async ({ email }) => {
+    resendVerification: async ({ email, captchaToken }) => {
       const { error } = await client.auth.resend({
         type: 'signup',
         email,
-        options: { emailRedirectTo: redirect(EMAIL_CONFIRM_PATH) },
+        options: { emailRedirectTo: redirect(EMAIL_CONFIRM_PATH), captchaToken },
       });
       if (!error || (error.code && RATE_LIMIT_CODES.has(error.code))) return { status: 'sent' };
       if (isInvalidInput(error)) return { status: 'rejected', reason: 'invalid' };
-      throw error;
+      return rethrow(error);
     },
 
-    requestPasswordReset: async ({ email }) => {
+    requestPasswordReset: async ({ email, captchaToken }) => {
       const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: redirect(PASSWORD_RESET_CONFIRM_PATH),
+        captchaToken,
       });
       if (!error || (error.code && RATE_LIMIT_CODES.has(error.code))) return { status: 'sent' };
       if (isInvalidInput(error)) return { status: 'rejected', reason: 'invalid' };
-      throw error;
+      return rethrow(error);
     },
 
-    requestPasswordChange: async () => {
+    requestPasswordChange: async ({ captchaToken } = {}) => {
       const { data, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
       // 宛先は、ログイン中の人の登録しているアドレス（画面から受け取らない）
       const email = data.session?.user.email;
       if (!email) return { status: 'rejected', reason: 'notLoggedIn' };
+      // ログイン中でも、CAPTCHA 保護は再設定のメールの申し込みにトークンを求める
       const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: redirect(PASSWORD_RESET_CONFIRM_PATH),
+        captchaToken,
       });
       if (!error || (error.code && RATE_LIMIT_CODES.has(error.code))) return { status: 'sent' };
-      throw error;
+      return rethrow(error);
     },
 
     verifyPasswordReset: async (code) => {

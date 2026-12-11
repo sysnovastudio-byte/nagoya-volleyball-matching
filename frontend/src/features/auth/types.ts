@@ -14,7 +14,20 @@ export interface Viewer {
 /** 同意を記録する文書（docs/06の4-17の document）。 */
 export type AgreementDocument = 'terms' | 'privacy' | 'message_review';
 
-export interface SignInInput {
+/** Bot対策（SAFE-10）の確認のトークン。Supabase Auth の CAPTCHA 保護が確かめる。確認を求めない場合は省く。 */
+export interface BotCheckInput {
+  captchaToken?: string;
+}
+
+/** Bot対策の確認を Supabase Auth が断った（トークンの期限切れ・使用済みなど）。画面は確認をやり直す。 */
+export class BotCheckFailedError extends Error {
+  constructor() {
+    super('Bot対策の確認ができませんでした。');
+    this.name = 'BotCheckFailedError';
+  }
+}
+
+export interface SignInInput extends BotCheckInput {
   email: string;
   password: string;
 }
@@ -25,7 +38,7 @@ export interface SignInInput {
 export type SignInResult =
   { status: 'signedIn' } | { status: 'rejected'; reason: 'invalidCredentials' };
 
-export interface SignUpInput {
+export interface SignUpInput extends BotCheckInput {
   email: string;
   password: string;
   /**
@@ -78,14 +91,14 @@ export interface AuthRepository {
   /** 認証メールのリンクを確かめる。認証できたら、ログインした状態にする。 */
   verifyEmail(token: string): Promise<VerifyEmailResult>;
   /** 認証メールを再送する（AUTH-05）。認証待ちでないアドレスでも、同じ結果を返す。 */
-  resendVerification(input: { email: string }): Promise<EmailRequestResult>;
+  resendVerification(input: { email: string } & BotCheckInput): Promise<EmailRequestResult>;
   /** 未ログインで、パスワード再設定のメールを申し込む（CND-01）。未登録のアドレスでも、同じ結果を返す。 */
-  requestPasswordReset(input: { email: string }): Promise<EmailRequestResult>;
+  requestPasswordReset(input: { email: string } & BotCheckInput): Promise<EmailRequestResult>;
   /**
    * ログイン中に、パスワードの変更を申し込む（Q-50）。再設定と同じメールを、ログイン中の人の
    * 登録しているアドレスへ送る。宛先は窓口がログイン状態から決め、画面から受け取らない。
    */
-  requestPasswordChange(): Promise<EmailRequestResult>;
+  requestPasswordChange(input?: BotCheckInput): Promise<EmailRequestResult>;
   /**
    * 再設定のメールのリンクを確かめる。確かめられたら、そのアカウントでログインした状態にする
    * （本番は Supabase Auth の再設定用のセッション）。
