@@ -62,7 +62,7 @@ function createRepository(): AuthRepository {
       verifyEmail: async (token) => (await repository()).verifyEmail(token),
       resendVerification: async (input) => (await repository()).resendVerification(input),
       requestPasswordReset: async (input) => (await repository()).requestPasswordReset(input),
-      requestPasswordChange: async () => (await repository()).requestPasswordChange(),
+      requestPasswordChange: async (input) => (await repository()).requestPasswordChange(input),
       verifyPasswordReset: async (token) => (await repository()).verifyPasswordReset(token),
       updatePassword: async (input) => (await repository()).updatePassword(input),
       signOut: async () => (await repository()).signOut(),

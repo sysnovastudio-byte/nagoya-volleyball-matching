@@ -2,6 +2,7 @@ import { AuthApiError, type SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { createSupabaseProfileRepository } from '../profiles/supabaseProfileRepository';
 import { createSupabaseAuthRepository } from './supabaseAuthRepository';
+import { BotCheckFailedError } from './types';
 
 const session = { data: { session: { user: { id: 'u1', email: 'a@example.com' } } }, error: null };
 
@@ -96,6 +97,30 @@ describe('createSupabaseAuthRepository', () => {
         reason: 'invalidCredentials',
       });
     }
+  });
+
+  it('Bot対策のトークンを Supabase Auth に渡し、確認の失敗は BotCheckFailedError にする', async () => {
+    const failed = { data: {}, error: new AuthApiError('x', 400, 'captcha_failed') };
+    const signInWithPassword = vi.fn().mockResolvedValue(failed);
+    const resetPasswordForEmail = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const repository = createSupabaseAuthRepository(
+      fakeClient({ auth: { signInWithPassword, resetPasswordForEmail } }),
+    );
+
+    await expect(
+      repository.signIn({ email: 'a@example.com', password: 'x', captchaToken: 't1' }),
+    ).rejects.toBeInstanceOf(BotCheckFailedError);
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@example.com',
+      password: 'x',
+      options: { captchaToken: 't1' },
+    });
+    // ログイン中のパスワードの変更も、CAPTCHA 保護がトークンを求める
+    await repository.requestPasswordChange({ captchaToken: 't2' });
+    expect(resetPasswordForEmail).toHaveBeenCalledWith(
+      'a@example.com',
+      expect.objectContaining({ captchaToken: 't2' }),
+    );
   });
 
   it('メールの送信の回数の制限は、受け付けた扱いにする', async () => {
