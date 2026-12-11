@@ -1,0 +1,50 @@
+# 保守の Edge Function（run-maintenance）を1日1回呼ぶ（docs/13 の8-2 の #5・9-2 の 1-4）【2026-12-04 ユーザーの決定】
+# 期限後の削除・メール未認証のアカウントの削除・止まった退会の続き・記録のない写真のファイルの削除を行う。
+#
+# 時刻は毎日 4時（日本時間）＝ 19時（UTC）【2026-12-11 ユーザーの決定。13の9-3 の #7】。数分遅れることがある。
+# 秘密の値（Settings > Secrets and variables > Actions）：
+#   MAINTENANCE_URL   本番用プロジェクトの関数の URL（https://<プロジェクト>.supabase.co/functions/v1/run-maintenance）
+#   MAINTENANCE_TOKEN Edge Function の秘密情報 MAINTENANCE_TOKEN と同じ値（32文字以上）
+# 2つを置くまでは、何もせずに終わる（13の9-2 の 2-4 で置いて有効にする）。
+# Public リポジトリのため、実行の記録には件数だけを出す（退会が止まった人の ID は出さない）。
+name: 保守の定期実行
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: run-maintenance を呼ぶ
+        env:
+          MAINTENANCE_URL: ${{ secrets.MAINTENANCE_URL }}
+          MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
+        run: |
+          if [ -z "$MAINTENANCE_URL" ] || [ -z "$MAINTENANCE_TOKEN" ]; then
+            echo "::notice::秘密の値がまだないため、保守を動かさない（docs/13 の9-2 の 2-4）"
+            exit 0
+          fi
+          status=$(curl --silent --show-error --max-time 300 --output body.json --write-out '%{http_code}' \
+            -X POST -H "x-maintenance-token: $MAINTENANCE_TOKEN" "$MAINTENANCE_URL")
+          if [ "$status" != "200" ]; then
+            echo "::error::保守が失敗した（HTTP $status）"
+            jq -c '{error}' body.json || true
+            exit 1
+          fi
+          jq -c '{purged, unverified, withdrawals: {finished: .withdrawals.finished, failed: (.withdrawals.failed | length)}, orphan_files}' body.json
+          failed=$(jq '.withdrawals.failed | length' body.json)
+          if [ "$failed" != "0" ]; then
+            # 24時間以内に完了させる（DB-25）。運営者が Edge Function の記録で人を確かめ、続ける
+            echo "::error::退会を続けられなかった人が ${failed} 人いる。Supabase の Edge Function の記録を確かめる"
+            exit 1
+          fi
