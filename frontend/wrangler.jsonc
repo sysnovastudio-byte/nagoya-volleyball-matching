@@ -1,0 +1,12 @@
+// Cloudflare Workers Static Assets の設定（docs/05 の4章、docs/11 の Q-02）。
+// Worker のスクリプト（main）は置かない。静的ファイルだけを配り、Worker の実行（課金の対象）は起きない。
+// ビルドは Workers Builds の設定画面で行う（ルート frontend、ビルド npm run build。docs/05 の4章）。
+{
+  "name": "volleiko",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "./dist/",
+    // 画面の URL（/events/… など）は、ファイルがなければ index.html を返し、画面の中で振り分ける
+    "not_found_handling": "single-page-application",
+  },
+}
