@@ -6,7 +6,7 @@
 //   curl -X POST -H "x-maintenance-token: <合言葉>" https://<プロジェクト>.supabase.co/functions/v1/run-maintenance
 //
 // 処理（順に。途中で失敗したものは次の実行でやり直せる）：
-//   1. purge_expired：通知90日・通報の控え1年・非表示の募集の写真の記録1年
+//   1. purge_expired：通知90日・通報の控え1年・非表示の募集の写真の記録1年・退会から1年の同意の記録
 //   2. delete_unverified_users：メール未認証で30日を過ぎたアカウント
 //   3. list_stalled_withdrawals：止まった退会を、写真のファイルの削除から続ける（_shared/withdrawal.ts）
 //   4. 記録のない写真のファイル（置いてから1時間を過ぎたもの）を消す（06の7-1）
