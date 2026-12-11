@@ -46,6 +46,9 @@ const guestAuth: AuthRepository = {
   verifyPasswordReset: () => Promise.reject(new Error('使わない')),
   updatePassword: () => Promise.reject(new Error('使わない')),
   signOut: () => Promise.resolve(),
+  getTotpFactorId: () => Promise.resolve(null),
+  enrollTotp: () => Promise.reject(new Error('使わない')),
+  verifyTotp: () => Promise.reject(new Error('使わない')),
 };
 
 function createRepository(overrides: Partial<EventRepository> = {}): EventRepository {

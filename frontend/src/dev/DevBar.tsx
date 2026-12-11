@@ -19,9 +19,7 @@ export default function DevBar() {
     <div className="bg-ink px-4 py-1.5 text-white">
       <div className="mx-auto flex max-w-280 flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {followsRealAuth ? (
-          <p>
-            開発用プロジェクトに接続中。まだつないでいない管理・退会などは、ダミーデータを表示中
-          </p>
+          <p>開発用プロジェクトに接続中。まだつないでいない退会などは、ダミーデータを表示中</p>
         ) : (
           <p>開発用のダミーデータを表示中</p>
         )}
@@ -48,8 +46,8 @@ export default function DevBar() {
             </select>
           </label>
         )}
-        {/* 管理者（ダミー）のときだけ。「未」では、管理の画面の代わりに多要素認証が必要と示す */}
-        {userId === DEV_ADMIN_ID && (
+        {/* ダミーの管理者のときだけ。「未」では、管理の画面の代わりに多要素認証が必要と示す */}
+        {!followsRealAuth && userId === DEV_ADMIN_ID && (
           <label className="flex flex-wrap items-center gap-2">
             <span>多要素認証</span>
             <select

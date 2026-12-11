@@ -4,6 +4,7 @@ import { parseBirthdate } from '../features/profiles/ageGroup';
 import type { AgreementDocument, AuthRepository, Viewer } from '../features/auth/types';
 import { findDevUser, type DevDatabase } from './devDatabase';
 import type { DevSession } from './devSession';
+import { DEV_ADMIN_ID } from './devUsers';
 import { markDevModule } from './marker';
 
 markDevModule('DEV-ONLY-DUMMY-DATA:devAuthRepository');
@@ -177,5 +178,26 @@ export function createDevAuthRepository({
       session.setUserId(null);
       return Promise.resolve();
     },
+
+    // 認証アプリは、ダミーでは数字 000000 を正しいものとする。確かめると開発用の帯の「多要素認証」が「済」になる
+    getTotpFactorId: () =>
+      Promise.resolve(session.getUserId() === DEV_ADMIN_ID ? DEV_TOTP_FACTOR_ID : null),
+    enrollTotp: () =>
+      Promise.resolve({
+        factorId: DEV_TOTP_FACTOR_ID,
+        qrCode: DEV_TOTP_QR_CODE,
+        secret: 'DEVONLYDUMMYSECRET',
+      }),
+    verifyTotp: (factorId, code) => {
+      if (factorId !== DEV_TOTP_FACTOR_ID || code !== '000000')
+        return Promise.resolve('invalidCode');
+      session.setMfaVerified(true);
+      return Promise.resolve('verified');
+    },
   };
 }
+
+const DEV_TOTP_FACTOR_ID = 'dev-totp-factor';
+/** ダミーの QR コードの代わりの、灰色の四角 */
+const DEV_TOTP_QR_CODE =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><rect width='160' height='160' fill='%23ccc'/></svg>";
