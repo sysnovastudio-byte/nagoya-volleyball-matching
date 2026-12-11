@@ -20,6 +20,6 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, 'e2e/**'],
     restoreMocks: true,
     // 画面の試験は、.env.local の有無にかかわらずダミーで動かす（docs/13 の4-2）
-    env: { VITE_USE_DEV_DATA: 'true' },
+    env: { VITE_USE_DEV_DATA: 'true', VITE_TURNSTILE_SITE_KEY: '' },
   },
 });

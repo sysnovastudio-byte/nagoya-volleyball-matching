@@ -3,13 +3,14 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { useCooldown } from '../../app/useCooldown';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS } from '../../components/ui/FormField';
-import { AuthLayout, BotCheckSlot, DevEmailLinks, FormError } from './AuthLayout';
+import { AuthLayout, DevEmailLinks, FormError } from './AuthLayout';
+import { BOT_CHECK_FAILED_MESSAGE, BOT_CHECK_PENDING_MESSAGE, useBotCheck } from './botCheck';
 import { emailError, newPasswordError, PASSWORD_MIN_LENGTH } from './authRules';
 import { readEmailLink } from './emailLink';
 import { AuthNotConnectedError } from './repository';
 import { useAuthRepository } from './repositoryContext';
 import { useSession } from './sessionContext';
-import type { EmailLinkResult, EmailRequestResult } from './types';
+import { BotCheckFailedError, type EmailLinkResult, type EmailRequestResult } from './types';
 
 /** 再設定のメールのリンクの有効期間（docs/11のQ-49）。 */
 const LINK_VALID_HOURS = 1;
@@ -76,6 +77,7 @@ function RequestForm({ signedIn, onSent }: { signedIn: boolean; onSent: () => vo
   const [error, setError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const bot = useBotCheck();
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,11 +91,15 @@ function RequestForm({ signedIn, onSent }: { signedIn: boolean; onSent: () => vo
         return;
       }
     }
+    if (!bot.ready) {
+      setSubmitError(BOT_CHECK_PENDING_MESSAGE);
+      return;
+    }
     setSubmitting(true);
     try {
       const result: EmailRequestResult = signedIn
-        ? await repository.requestPasswordChange()
-        : await repository.requestPasswordReset({ email: email.trim() });
+        ? await repository.requestPasswordChange({ captchaToken: bot.token })
+        : await repository.requestPasswordReset({ email: email.trim(), captchaToken: bot.token });
       if (result.status === 'sent') {
         onSent();
         return;
@@ -105,14 +111,17 @@ function RequestForm({ signedIn, onSent }: { signedIn: boolean; onSent: () => vo
       }
     } catch (caught) {
       setSubmitError(
-        notConnectedOr(
-          caught,
-          '今は申し込めません。認証の仕組みに接続していません。',
-          '申し込めませんでした。通信の状態を確認して、もう一度お試しください。',
-        ),
+        caught instanceof BotCheckFailedError
+          ? BOT_CHECK_FAILED_MESSAGE
+          : notConnectedOr(
+              caught,
+              '今は申し込めません。認証の仕組みに接続していません。',
+              '申し込めませんでした。通信の状態を確認して、もう一度お試しください。',
+            ),
       );
     } finally {
       setSubmitting(false);
+      bot.reset(); // トークンは1回だけ使える
     }
   };
 
@@ -150,7 +159,7 @@ function RequestForm({ signedIn, onSent }: { signedIn: boolean; onSent: () => vo
             )}
           </FormField>
         )}
-        <BotCheckSlot />
+        {bot.slot}
         <Button type="submit" disabled={submitting}>
           {submitting ? '送っています' : '再設定のメールを送る'}
         </Button>
