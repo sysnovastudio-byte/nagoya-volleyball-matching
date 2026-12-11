@@ -1,17 +1,22 @@
 import { lazyDev } from '../../lib/lazyDev';
+import { supabase } from '../../lib/supabase';
+import { createSupabaseReportRepository } from './supabaseReportRepository';
 import type { ReportRepository } from './types';
 
 const notConnected = () => Promise.reject(new Error('データの取得先に接続していません。'));
 
-/** まだ接続していない場合の実装。本番用のビルドでは、今はこれを使う。 */
+/** Supabase の URL とキーがない場合の実装。 */
 const notConnectedRepository: ReportRepository = {
   getReportTarget: notConnected,
   submitReport: notConnected,
 };
 
-/** 開発時だけ、ダミーデータの実装を動的に読み込む（events/repository.ts と同じ方法）。 */
+/**
+ * 開発時に VITE_USE_DEV_DATA=true のときだけ、ダミーデータの実装を読み込む。それ以外は Supabase。
+ * 条件はこの場に直接書く（別のファイルの定数にすると、本番用のビルドに残る）。
+ */
 function createRepository(): ReportRepository {
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_DEV_DATA === 'true') {
     const repository = lazyDev(
       async () => (await import('../../dev/devRepositories')).devReportRepository,
     );
@@ -21,7 +26,7 @@ function createRepository(): ReportRepository {
       submitReport: async (input) => (await repository()).submitReport(input),
     };
   }
-  return notConnectedRepository;
+  return supabase ? createSupabaseReportRepository(supabase) : notConnectedRepository;
 }
 
 export const reportRepository = createRepository();

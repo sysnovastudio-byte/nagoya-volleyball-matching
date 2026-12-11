@@ -69,7 +69,7 @@ export const devAdminRepository = createDevAdminRepository({
 
 /**
  * 本物（Supabase）につないでいるとき（VITE_USE_DEV_DATA が true でない）。
- * まだ差し替えていない窓口（通知・通報など）だけがダミーを使い、ログイン状態は本物に合わせる。
+ * まだ差し替えていない窓口（通知・管理など）だけがダミーを使い、ログイン状態は本物に合わせる。
  * 開発用の帯では利用者を切り替えない。
  */
 export const followsRealAuth = import.meta.env.VITE_USE_DEV_DATA !== 'true';
