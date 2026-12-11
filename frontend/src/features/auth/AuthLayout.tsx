@@ -60,9 +60,8 @@ export function DevEmailLinks({
 }
 
 /**
- * Bot対策（SAFE-10）の確認を置く場所。本番では Cloudflare Turnstile のウィジェットを置き、
- * Supabase Auth の CAPTCHA 保護で確かめる（docs/11のQ-48）。今は接続していないため、場所と状態だけを示す。
- * 本番用のビルドでも、接続するまでは同じ表示にする。
+ * Bot対策（SAFE-10）の確認の置き場所。Turnstile のサイトキー（VITE_TURNSTILE_SITE_KEY）がないとき
+ * （ダミー・画面の試験）に、ウィジェットの代わりに示す（botCheck.tsx の useBotCheck）。
  */
 export function BotCheckSlot() {
   return (

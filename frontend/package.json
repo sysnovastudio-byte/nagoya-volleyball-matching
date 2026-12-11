@@ -16,6 +16,7 @@
     "test": "vitest run",
     "build": "tsc -b && vite build",
     "check:dist": "node scripts/check-dist.mjs",
+    "e2e": "playwright test",
     "screenshots": "node scripts/screenshots.mjs",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run check:dist"
   },
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

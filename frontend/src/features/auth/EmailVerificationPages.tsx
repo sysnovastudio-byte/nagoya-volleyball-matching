@@ -4,12 +4,13 @@ import { useCooldown } from '../../app/useCooldown';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS } from '../../components/ui/FormField';
 import { AuthLayout, DevEmailLinks, FormError } from './AuthLayout';
+import { BOT_CHECK_FAILED_MESSAGE, BOT_CHECK_PENDING_MESSAGE, useBotCheck } from './botCheck';
 import { emailError } from './authRules';
 import { profileEditPath } from './loginRedirect';
 import { readEmailLink } from './emailLink';
 import { AuthNotConnectedError } from './repository';
 import { useAuthRepository } from './repositoryContext';
-import type { VerifyEmailResult } from './types';
+import { BotCheckFailedError, type VerifyEmailResult } from './types';
 
 /** 認証メールのリンクの有効期間（docs/11のQ-49）。 */
 const LINK_VALID_HOURS = 1;
@@ -104,6 +105,7 @@ function ResendVerificationForm({
   const [error, setError] = useState<string | undefined>();
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const bot = useBotCheck();
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -115,9 +117,16 @@ function ResendVerificationForm({
       document.getElementById('resend-email')?.focus();
       return;
     }
+    if (!bot.ready) {
+      setSubmitError(BOT_CHECK_PENDING_MESSAGE);
+      return;
+    }
     setStatus('sending');
     try {
-      const result = await repository.resendVerification({ email: email.trim() });
+      const result = await repository.resendVerification({
+        email: email.trim(),
+        captchaToken: bot.token,
+      });
       if (result.status === 'sent') {
         cooldown.start();
         setStatus('sent');
@@ -129,9 +138,13 @@ function ResendVerificationForm({
       setSubmitError(
         caught instanceof AuthNotConnectedError
           ? '今は再送できません。認証の仕組みに接続していません。'
-          : '再送できませんでした。通信の状態を確認して、もう一度お試しください。',
+          : caught instanceof BotCheckFailedError
+            ? BOT_CHECK_FAILED_MESSAGE
+            : '再送できませんでした。通信の状態を確認して、もう一度お試しください。',
       );
       setStatus('idle');
+    } finally {
+      bot.reset(); // トークンは1回だけ使える
     }
   };
 
@@ -180,6 +193,7 @@ function ResendVerificationForm({
             />
           )}
         </FormField>
+        {bot.slot}
         <Button
           type="submit"
           variant="secondary"

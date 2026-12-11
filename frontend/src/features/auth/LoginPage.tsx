@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS } from '../../components/ui/FormField';
-import { AuthLayout, BotCheckSlot, DevNotice, FormError } from './AuthLayout';
+import { AuthLayout, DevNotice, FormError } from './AuthLayout';
+import { BOT_CHECK_FAILED_MESSAGE, BOT_CHECK_PENDING_MESSAGE, useBotCheck } from './botCheck';
 import { checkSignInForm, type SignInFieldErrors, type SignInFormValues } from './authRules';
 import { afterSignInPath, NEXT_PARAM, safeNextPath } from './loginRedirect';
 import { AuthNotConnectedError } from './repository';
 import { useAuthRepository } from './repositoryContext';
 import { useSession } from './sessionContext';
+import { BotCheckFailedError } from './types';
 
 /** 登録の有無・認証の有無を見分けられないよう、断られた理由をまとめて示す（docs/07の3章）。 */
 const REJECTED_MESSAGE =
@@ -34,6 +36,7 @@ function LoginForm() {
   const [errors, setErrors] = useState<SignInFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const bot = useBotCheck();
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,12 +49,17 @@ function LoginForm() {
       document.getElementById(`login-${first}`)?.focus();
       return;
     }
+    if (!bot.ready) {
+      setSubmitError(BOT_CHECK_PENDING_MESSAGE);
+      return;
+    }
 
     setSubmitting(true);
     try {
       const result = await repository.signIn({
         email: values.email.trim(),
         password: values.password,
+        captchaToken: bot.token,
       });
       // ログインできた場合は、ログイン状態が変わって LoginPage が移動する
       if (result.status === 'rejected') setSubmitError(REJECTED_MESSAGE);
@@ -59,10 +67,13 @@ function LoginForm() {
       setSubmitError(
         error instanceof AuthNotConnectedError
           ? '今はログインできません。認証の仕組みに接続していません。'
-          : 'ログインできませんでした。通信の状態を確認して、もう一度お試しください。',
+          : error instanceof BotCheckFailedError
+            ? BOT_CHECK_FAILED_MESSAGE
+            : 'ログインできませんでした。通信の状態を確認して、もう一度お試しください。',
       );
     } finally {
       setSubmitting(false);
+      bot.reset(); // トークンは1回だけ使える
     }
   };
 
@@ -112,7 +123,7 @@ function LoginForm() {
             />
           )}
         </FormField>
-        <BotCheckSlot />
+        {bot.slot}
         <Button type="submit" disabled={submitting}>
           {submitting ? 'ログインしています' : 'ログイン'}
         </Button>

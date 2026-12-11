@@ -4,7 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_CLASS, RequiredMark } from '../../components/ui/FormField';
 import { birthYearOptions, daysInMonth } from '../profiles/ageGroup';
 import { AGREEMENT_VERSION, agreedDocuments, CONSENTS, type ConsentKey } from './agreements';
-import { AuthLayout, BotCheckSlot, DevNotice, FormError } from './AuthLayout';
+import { AuthLayout, DevNotice, FormError } from './AuthLayout';
+import { BOT_CHECK_FAILED_MESSAGE, BOT_CHECK_PENDING_MESSAGE, useBotCheck } from './botCheck';
 import {
   birthdateOfForm,
   checkSignUpForm,
@@ -15,6 +16,7 @@ import {
   type SignUpFormValues,
 } from './authRules';
 import { AuthNotConnectedError } from './repository';
+import { BotCheckFailedError } from './types';
 import { useAuthRepository } from './repositoryContext';
 import { useSession } from './sessionContext';
 
@@ -59,6 +61,8 @@ function SignUpForm() {
     if (validated) setErrors(checkSignUpForm(next, now));
   };
 
+  const bot = useBotCheck();
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
@@ -72,6 +76,10 @@ function SignUpForm() {
       document.getElementById(fieldId(first ?? 'birthdate'))?.focus();
       return;
     }
+    if (!bot.ready) {
+      setSubmitError(BOT_CHECK_PENDING_MESSAGE);
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await repository.signUp({
@@ -79,6 +87,7 @@ function SignUpForm() {
         password: values.password,
         birthdate,
         agreements: agreedDocuments(values.agreements),
+        captchaToken: bot.token,
       });
       if (result.status === 'confirmationSent') {
         // 戻る操作で、送信済みの入力画面に戻らないようにする
@@ -94,10 +103,13 @@ function SignUpForm() {
       setSubmitError(
         error instanceof AuthNotConnectedError
           ? '今は登録できません。認証の仕組みに接続していません。'
-          : '登録できませんでした。通信の状態を確認して、もう一度お試しください。',
+          : error instanceof BotCheckFailedError
+            ? BOT_CHECK_FAILED_MESSAGE
+            : '登録できませんでした。通信の状態を確認して、もう一度お試しください。',
       );
     } finally {
       setSubmitting(false);
+      bot.reset(); // トークンは1回だけ使える
     }
   };
 
@@ -216,7 +228,7 @@ function SignUpForm() {
           ))}
         </fieldset>
 
-        <BotCheckSlot />
+        {bot.slot}
         <Button type="submit" disabled={submitting}>
           {submitting ? '登録しています' : '登録する'}
         </Button>
